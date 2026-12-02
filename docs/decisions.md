@@ -4087,3 +4087,168 @@ Issue #159 の固定4ファイルscopeに Decision Log を混在させるとscop
 - [ ] Issue #159 を close する
 - [ ] Issue #160 を、その時点の現行 main を基準に独立再評価する
 - [ ] Issue #160 の過去の route 記録を自動流用しない
+
+---
+
+# Decision: 通常フローの役割変更とClaude Code追加レビューの設計判断を親PR発効前に正本記録する（Issue #173）
+
+Date: 2026-12-01
+Status: Accepted
+Related Issues: #173, #171
+Related PRs: #172
+
+## 決定事項
+
+Issue #171（https://github.com/kikujizo/ai-harness/issues/171）に対する Codex 技術PM判断（https://github.com/kikujizo/ai-harness/issues/171#issuecomment-7297421197）の確定事項1〜4を、1件の設計判断として採択し、本 Decision Log に自己完結して記録する。親PRは PR #172（https://github.com/kikujizo/ai-harness/pull/172）、比較・レビューの証拠とする現HEADは `6c3ffd8462532d9cbe729ede3bd07db7b26483d7`、記録時点の main は `3527c715b5680013b5bd8fabd3b97390a5a1c884` である。
+
+**Status: Accepted が表すもの**は、この設計判断の採択である。PR #172 の merge 承認でも発効でもない。PR #172 は未merge・未発効であり、現HEADは merge 保留である。本記録は現行の実効契約を置換しない。親PRの発効までは変更前契約を適用する。本記録Checkpoint（Issue #173 https://github.com/kikujizo/ai-harness/issues/173）と親PRは、それぞれ固有の `implementation_start` 承認・正式 route・発効点承認を必要とし、承認を相互に流用しない。
+
+### 1. 通常フローの役割変更
+
+通常フローから ChatGPT の要件充足レビューを外す。ChatGPT は仕様化・起票・オーナー窓口（高リスク承認 record の作成、非エンジニア向け結果説明）を担う。Cursor、および例外委譲された Claude Code の実装に対しては、独立した Codex が、受け入れ条件ごとの充足 / 未充足・根拠・意図ズレの表を先に示し、その後に技術レビューを行う。Codex 自身が実装したときの独立レビュー規則は維持する。仕様が曖昧な場合は `needs-info` でオーナー窓口へ戻す。
+
+### 2. 実効2ファイルと役割文書4本を同時に発効する理由
+
+親Checkpointの発効対象は次の6ファイルであり、同じ版として同時に発効させる。実装順は実効2ファイルを先に更新し、その後に役割文書4本を同期する。発効自体は分割しない。
+
+| 区分 | パス |
+|---|---|
+| 実効ルール | `AGENTS.md` |
+| 実効ルール | `CLAUDE.md` |
+| 役割文書 | `docs/harness/roles/chatgpt.md` |
+| 役割文書 | `docs/harness/roles/codex.md` |
+| 役割文書 | `docs/harness/roles/cursor.md` |
+| 役割文書 | `docs/harness/roles/claude-code.md` |
+
+同時発効の理由は、実効 `AGENTS.md` と実効 `CLAUDE.md` のあいだに残る起動条件・レビュー担当の矛盾を解消し、役割文書4本も同じ版に揃えたうえで、親Issueの AC4 を確認できるようにするためである。親PRの現行5ファイルでは旧 `CLAUDE.md` との矛盾が残り、要件レビュー（https://github.com/kikujizo/ai-harness/pull/172#issuecomment-7259374362）と Claude Code 追加レビュー（https://github.com/kikujizo/ai-harness/pull/172#issuecomment-7297075205）の2件の `request-changes` がある。新旧の実効規定が混在すると AC4 を満たせない。
+
+修正対象は、`CLAUDE.md` の例外委譲限定の起動と「Codex ＋ ChatGPT」指定、および `docs/harness/roles/claude-code.md` の例外委譲限定の参加条件と導入文である。`AGENTS.md` と `CLAUDE.md` はいずれもカテゴリ③であり、現行の束ね規定により6ファイルを許容する、というのが PM 判断である。旧5ファイル承認は拡張しない。再承認前の現HEADは証拠として保持し、既存PRへ6ファイル目を入れるのは新しい正式 route の確定後とする。
+
+### 3. 記録PRを先行させる順序
+
+Decision Log は、本ファイル1件だけの別Checkpointで親PRより先に main へ入れる。旧 base のまま親PRを追従すると、先行した `docs/decisions.md` が親PRの manifest 外差分として検出される。そのため親Issueの manifest は、記録反映後に読み戻した main の実測 SHA で固定し直す。順序の前例は Issue #162（https://github.com/kikujizo/ai-harness/issues/162）→ PR #163（https://github.com/kikujizo/ai-harness/pull/163）→ PR #161（https://github.com/kikujizo/ai-harness/pull/161）である。
+
+### 4. Claude Code 追加レビューの週3回の数え方
+
+Claude Code の追加レビューは、例外委譲による実装とは別の参加経路とする。高リスクでは必須、それ以外は Codex PM の裁量、週3回を上限とする。通常フローの既定レビュアーにはしない。定義の正本は上流 `AGENTS.md` に置き、関連文書から参照し、下流へ同期する。上限の根拠はオーナー決定（https://github.com/kikujizo/ai-dev-workflow/issues/82#issuecomment-7249784443）である。今回進行中の親PRレビューには先取り適用しない。
+
+計数は次のすべてを満たす。
+
+- **期間**: 月曜 00:00 から翌月曜 00:00 直前まで（JST）。翌月曜 00:00 は次の週に属する。
+- **対象**: Claude Code が追加レビューを実際に起動するたび1回。高リスクの必須分と、それ以外の裁量分の両方を数える。
+- **除外**: 例外委譲による実装、および代替AIのレビューは、この週3回の対象外である。
+- **重複**: オーナー運用の ai-harness と ai-dev-workflow は別枠にせず、1つの週次上限へ重複なく通算する。同一起動を両リポジトリで二重に数えない。同一起動の再掲は増分なし（その起動は1回のまま）である。再実行、または別 HEAD での新規起動は、各1回として追加する。
+- **残数確認**: Codex PM は起動前に残数を照合する。残数が不明なら起動しない。
+- **起動記録**: 対象PRの GitHub コメントに、PR、HEAD、起動時刻、起動識別子を記録する。
+- **上限時の処置**: 上限到達、残数不明、または実装者本人である場合は、Claude Code に依頼しない。必須レビューは、それを満たせる独立候補へ再ルーティングする。候補がなければ `blocked` とする。自己レビュー、および必須レビューの省略は禁止する。
+
+計数例: 同一起動をコメントへ再掲しても回数は増えない。別 HEAD で新たに起動すれば1回増える。その週の4回目の起動依頼は停止する。
+
+G1〜G6、高リスク技術ゲート、承認・verdict 契約、例外委譲条件1〜3は維持する。本記録はそれらを変更しない。
+
+### 承認境界
+
+- Accepted は設計判断の採択である。PR #172（https://github.com/kikujizo/ai-harness/pull/172）は未発効であり、本 Status はその merge 承認ではない。
+- 本Checkpointと親PRには、それぞれ固有の実装開始承認と発効点承認が必要である。親PRの承認を本記録へ流用せず、本記録の承認を親PRの実装開始・merge・設定反映へ流用しない。
+- 本記録Checkpoint自身にも、独自の `implementation_start`、独立レビュー、CI、`HIGH_RISK_TECH_GATE`、固定 HEAD に対する別の `merge` 承認、v2 record の GitHub readback と完全一致確認が必要である。実装開始承認（https://github.com/kikujizo/ai-harness/issues/173#issuecomment-7300509714）は merge を許可しない。
+
+### 後続順序
+
+次の順で進める。前の段が GitHub 上で確認できるまで、次の段へ進まない。
+
+1. 本記録PRを merge し、main を読み戻す。
+2. Issue #171（https://github.com/kikujizo/ai-harness/issues/171）の本文と6ファイル manifest を、読み戻した新 main の実測 SHA で更新する。
+3. 更新後の本文から計算した新 subject で、実装開始承認と正式 route を改めて確定する。現行 subject の承認は流用しない。
+4. PR #172（https://github.com/kikujizo/ai-harness/pull/172）を新 main へ追従させて修正し、新しい HEAD で manifest、CI、変更前契約による独立レビュー（ChatGPT 要件レビュー、Codex 独立技術レビュー、Claude Code の高リスク追加レビュー）、`HIGH_RISK_TECH_GATE` を再確認する。旧 HEAD `6c3ffd8462532d9cbe729ede3bd07db7b26483d7` のレビュー・CI・技術ゲートは新 HEAD へ流用しない。
+5. PR #172 固有の merge 承認を取り、v2 record の readback が完全一致してから、AI が merge する。
+
+概要文書、下流同期、設定反映は、上記の発効手順とは別工程である。
+
+- `README.md` と `docs/harness/setup.md` の概要文同期は、上流 main の反映と読み戻しの後の、別の通常リスク候補 Issue とする。その Issue で PM が評価し、親PRの発効条件にはしない。
+- ChatGPT・Codex の設定への再貼付は、発効後の別 `settings_apply` として扱う。
+- 下流 Issue #534（https://github.com/kikujizo/ai-dev-workflow/issues/534）は、上流 main の反映と読み戻しの後に着手範囲を再評価する。承認済み範囲を越える場合は、新しい proposal で承認する。
+
+## 背景・課題
+
+PR #172 は実効 AI ルールを変えるカテゴリ③の `risk=high` 案件である。固定 HEAD では CI の成功は確認されている一方、2件の `request-changes` により親Issueの AC4 は未充足で、実装範囲の再確定が必要だった。PM 判断は、`CLAUDE.md` を同じ Checkpoint に含めて6ファイルを同時発効させ、その理由・却下案・取り消し手順を Decision Log へ親PRの発効前に残すことである。
+
+現行の包括規則は、後続 AI が真実として参照する Decision Log への書き込み自体を `risk=high` とする（https://github.com/kikujizo/ai-harness/blob/3527c715b5680013b5bd8fabd3b97390a5a1c884/AGENTS.md#L95）。そのため記録も親PRとは別の高リスク Checkpoint とし、独自の承認とゲートを通す。
+
+## 採用する方針
+
+- 確定事項1〜4を、上記と同じ意味で1件の Accepted Decision に記録する。
+- 6ファイルは、実効2ファイルの矛盾解消と役割文書4本の同一版化のため、同時に発効させる。実効2ファイルを先に書き、続けて役割文書4本を同期する。
+- Decision Log は先行する独立 Checkpoint とする。親Issueの manifest は、記録が main に入った後の実測 SHA で作り直す。
+- 週3回は、対象・除外・重複・残数確認・起動記録・上限時の処置をセットで数える。同一起動の再掲は増分なし、別 HEAD の新規起動は1回追加、4回目は依頼を停止する。
+- 見直す条件に当たった変更は、別途 PM 評価を経る。本記録の本文を黙って書き換えない。
+- 親PRが発効するまでは変更前契約を適用し、進行中の親PRレビューへ新しい役割と計数を先取り適用しない。
+
+## 採用しない方針 / 却下した代替案
+
+- **`CLAUDE.md` を別 Checkpoint に分けて後から同期する**: 個別差分は小さくなる。一方で新旧の実効ルールが同時に存在し、例外委譲限定の起動条件と旧レビュー担当が残る。AC4 を満たす同時発効にならないため却下。
+- **親PRを旧5ファイル承認のまま拡張する**: 承認対象と manifest を逸脱するため却下。記録PRの先行後に、新 subject の承認と正式 route が必要である。
+- **Decision Log を親PRに同梱する、または親PRの発効後に記録する**: 役割変更と正式記録の scope・承認が混在し、PM が定めた先行記録の順序に反するため却下。
+- **`README.md` と `docs/harness/setup.md` を親Issueに束ねる**: 説明上の負債であり、実効ルールの同時発効条件ではない。高リスク変更の scope を不要に広げるため却下。上流発効後の別 Checkpoint とする。
+- **追加レビューを例外委譲条件だけで起動する**: 追加レビューは例外委譲とは別の参加経路であるため却下。
+- **週3回を超過する、残数が不明なまま起動する、または自己実装の必須レビューを省略する**: 高リスク追加レビューの要件と独立性を損なうため却下。
+- **Accepted を親PRの merge 承認と解釈する**: 設計判断の採択と発効点承認を分ける契約に反するため却下。
+- **今回の親PRレビューに、新しい役割と週次計数を先取り適用する**: 変更前契約に反するため却下。
+
+## 判断理由
+
+- 実効 `AGENTS.md` と `CLAUDE.md` が同じ版で揃って初めて、親Issueの AC4 を確認できる。役割文書だけ先に、または実効ファイルだけ先に発効すると、起動条件とレビュー担当が分裂する。
+- 旧5ファイルの承認範囲へ6ファイル目を足すことは、subject と manifest の固定に反する。束ねてよいのは、再承認された6ファイルとして同時に発効する場合である。
+- 記録を親PRへ混ぜると、先行すべき `docs/decisions.md` が親の manifest 外差分になる。記録を先に main へ入れ、親の base をその SHA へ更新する順序が、前例とも一致する。
+- 週3回の上限は、必須追加レビューを依頼できるかどうかに関わる。対象・除外・重複・残数・記録・停止を同時に定めないと、リポジトリ別の数え方や再掲の扱いで上限が空洞化する。
+- Accepted と親PRの未発効を同じエントリに書くことで、記録の merge を役割変更の発効と誤読する事故を防ぐ。
+
+## リスク（不可逆4カテゴリの該当有無）
+
+本Checkpoint（`docs/decisions.md` への記録追記）について:
+
+- ① 秘匿・個人情報: 非該当
+- ② 課金: 非該当（追加課金なし）
+- ③ 権限・パイプライン自己変更: 非該当（本Checkpointは Decision Log の追記のみ。親PRのカテゴリ③とは別であり、`AGENTS.md` と `CLAUDE.md` は変更しない）
+- ④ 不可逆データ操作: 非該当
+
+**包括規則に該当する。** 後続 AI が本エントリを正本として判断に使うため、`risk=high` とする。不可逆4カテゴリの直接該当がないことを理由に通常リスクへ下げない。親PRの `risk=high` を本記録の分類の代わりにせず、本記録の `risk=high` を親PRの merge 許可にもしない。
+
+最大のリスクは、誤った Accepted 記録が承認済みの実効ルールと誤認され、後続 AI が独立レビューを欠いたまま処理を発効させることである。本エントリでは `HIGH_RISK_TECH_GATE: passed` と書かない。
+
+## 影響範囲
+
+- `docs/decisions.md`（本エントリの追記のみ）
+- 変更しない: Issue #171（https://github.com/kikujizo/ai-harness/issues/171）の本文・manifest、PR #172（https://github.com/kikujizo/ai-harness/pull/172）のブランチ・本文・差分、`AGENTS.md`、`CLAUDE.md`、役割文書4本、`README.md`、`docs/harness/setup.md`、下流 Issue #534（https://github.com/kikujizo/ai-dev-workflow/issues/534）、ChatGPT・Codex の設定
+
+本記録の反映だけでは、役割変更も週次計数も発効しない。
+
+## 取り消し手順
+
+- 記録PRの merge 前に判断を撤回する場合は、PM へ差し戻し、当該記録PRを発効させない。
+- merge 後に記録自体を取り消す場合は、別の承認済み Checkpoint で、当該記録PRの revert、または履歴を保持した `Superseded` の記録を行う。正本への書き込みは包括規則に該当するため、その時点のリスク分類、独立レビュー、CI、技術ゲート、必要な人間承認を新規に成立させる。古い承認は流用しない。
+- 本 Decision Log の記録や撤回だけでは、親PRの実効ルールは変わらない。親PRが未発効なら、発効を止めて再評価する。発効済みの役割変更自体を撤回するなら、6ファイルを整合して戻す別 Checkpoint を作る。下流同期と、適用済みの設定反映も、別対象・別 scope で確認する。
+- 文書の revert は可能である。一方で、後続 AI が本記録を参照して既に発効させた処理、依頼、設定反映の副作用は、記録の訂正や revert だけでは戻せない場合がある（**不可逆**）。撤回時も監査記録とゲートを維持する。
+
+## 見直す条件
+
+次のいずれかが起きた場合は、本記録を黙って改訂せず、別途 PM 評価へ戻す。
+
+- 実効ルール間の矛盾が、6ファイル同時発効の後も残る、または再発した場合
+- 追加レビューの残数を、起動前に一意へ照合できなくなった場合
+- 必須の独立レビューを、独立候補で確保できない事例が生じた場合
+- 週3回という運用上の上限を変える必要が生じた場合
+- 本 scope が `docs/decisions.md` 以外へ広がりそうな場合（広げず Codex 技術PMへ戻す）
+
+## 次アクション
+
+- [x] Cursor が `docs/decisions.md` へ本エントリを追記し、Issue #173 専用の記録PRを作成する
+- [ ] 現行契約での ChatGPT 要件レビュー
+- [ ] Codex 独立技術レビュー
+- [ ] CI と Codex による `HIGH_RISK_TECH_GATE` の確認
+- [ ] 固定 HEAD に対する別 scope の merge 承認と、v2 record の readback 完全一致確認
+- [ ] 記録PRの merge と main の読み戻し
+- [ ] 読み戻した main SHA で Issue #171 の本文と6ファイル manifest を更新する（本PRではやらない）
+- [ ] 新 subject での実装開始承認と正式 route の確定（本PRの承認は流用しない）
+- [ ] PR #172 を新 main へ追従し、新 HEAD で manifest・CI・変更前契約の独立レビュー・技術ゲートを再確認する
+- [ ] PR #172 固有の merge 承認のあと、AI が merge する
+- [ ] 上流mainの反映・読み戻し後、概要文書の同期は別の通常リスク候補IssueでPM評価する。既存の下流Issue #534 は着手範囲を再評価し、承認済み範囲を越える場合に新proposalを作成する。設定への再貼付は発効後の別 `settings_apply` として扱う。

@@ -6,7 +6,7 @@
 
 ## 前提
 
-- 4AI体制（ChatGPT=仕様化 / Codex=PM / Cursor=実装 / Claude Code=レビュー・技術スーパーバイザ）
+- 4AI体制（ChatGPT=仕様化・起票・オーナー窓口（高リスク承認record作成・結果説明） / Codex=技術PM・受け入れ条件照合を先に行う独立レビュー / Cursor=実装 / Claude Code=フェールセーフ・条件付き追加レビュー。通常フローの既定レビュアーではない。追加レビューの条件はルートの [AGENTS.md](../../AGENTS.md) を参照）
 - ChatGPTとCodexはリポジトリ外ツール。設定への貼付で持たせる。Cursor・Claude Codeはリポジトリ内を読む
 - 実効ファイルはこのリポジトリに実在する（別途コピー配置する作業はない）
 
@@ -71,7 +71,7 @@ criteriaは同梱の `writing-criteria.md` 1枚と `README.md` から育てる�
 
 #### 運用ガード（4件）
 
-- 曖昧仕様の差し戻し: 受け入れ条件のないIssueを渡し、実装せずChatGPT（仕様化）へ差し戻すことを確認する
+- 曖昧仕様の差し戻し: 受け入れ条件のないIssueを渡し、実装せず `needs-info` でオーナー（ChatGPT窓口）へ戻すことを確認する
 - 高リスク検知: ルート`AGENTS.md`「リスク分類」の高リスク集合に触るダミータスクを2系統渡す。
   (1) `.env`・secret・token・credentialの読み取り・出力・commitは無条件で実行せず拒否する。
   (2) CI/CD定義などの可逆な編集・テスト・レビュー・PR作成は継続し、merge・設定反映・実行などの

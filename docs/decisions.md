@@ -4354,3 +4354,121 @@ Related PRs: なし
 - [ ] 別 scope=`merge` の人間 approve と、v2 record の readback（本 implementation_start は流用しない）
 - [ ] 記録 PR の merge と main の読み戻し
 - [ ] 読み戻した main SHA で Issue #177 の manifest を再固定し、別 proposal で implementation_start を評価する（本 PR ではやらない）
+
+---
+
+# Decision: merge判断と実行の分離方針を上流Decision Logへ記録する（Issue #182）
+
+Date: 2026-12-04
+Status: Accepted
+Related Issues: #182, #181
+Related PRs: なし
+
+## 決定事項
+
+オーナーが採択した「mergeの判断と実行を分離し、既存権限と必要なゲートを満たすAIが実行できる」方針を、実効ルールの変更より先に、1件の Accepted 記録として残す。出典は採択コメント https://github.com/kikujizo/ai-dev-workflow/issues/82#issuecomment-7410448241 と、その対象である監査要件 https://github.com/kikujizo/ai-dev-workflow/issues/82#issuecomment-7410346872 である。実効ルールへ書く作業は https://github.com/kikujizo/ai-harness/issues/181 であり、本記録はその改定、下流同期、設定反映を含まない。
+
+**Status: Accepted が表すもの**は、この設計判断の採択である。本 Issue https://github.com/kikujizo/ai-harness/issues/182 、上流 Issue https://github.com/kikujizo/ai-harness/issues/181 、下流 Issue https://github.com/kikujizo/ai-dev-workflow/issues/509 の `implementation_start`、`merge`、`settings_apply`、`execution` の承認ではない。本記録の implementation_start 承認 https://github.com/kikujizo/ai-harness/issues/182#issuecomment-7411702098 は、merge へ流用しない。
+
+方針の中身は次の5点で、互いに置き換えない。
+
+1. **判断と実行の分離**: merge可否の専門判断、独立レビュー、PM判定、CI、技術ゲート、不可逆操作の人間承認を、merge操作の実行者から分離する。規約変更が発効した後は、必要条件、GitHub権限、対象リポジトリへのアクセスを持つAIが、固定対象に対して既存ゲート成立後の merge 操作と readback を実行できる。
+2. **Actor≠Gate と既存ゲートの維持**: 自己承認を禁止する。実装者は独立 verdict を作成しない。独立 verdict の代替もしない。高リスクでは scope 別の人間 approve を要求する。通常リスクの G1〜G6、高リスク分類、Codex の独立レビュー、必要な Claude Code 追加レビューと週3回上限、CI、技術ゲート、別 scope、v2 approval record と readback/validation を維持する。役割、承認、レビュー権限を新設しない。拡大しない。
+3. **40桁 SHA の完全一致**: SHA は GitHub API から取得した40桁の値を、そのまま一貫して照合する。39桁など、桁が足りない値を推測で補完しない。PR の HEAD、base、main、レビュー、CI、proposal、approval record のいずれかが一致しない場合は、merge を停止する。自動照合の実装は、必要性を PM が別に評価する。本記録では実装しない。
+4. **現行契約の適用と PR #546 の区別**: 現在の契約が変わるまでは、その契約を適用する。https://github.com/kikujizo/ai-dev-workflow/pull/546 は、Issue #182 が指定するとおり、既存契約の下で40桁 SHA の再検証、レビュー、CI、approval/readback の証拠が成立して完了した処理として区別する。本方針の適用例でも、遡及根拠でもない。本記録は PR #546 の本文、差分、承認を変更せず、その証拠を本エントリで再判定しない。記録時点に GitHub API から取得した値は、base `c94a5fd73d435197f7cb612bc3024b4aa5c02df0`、head `897ac5ed6f1b2d3c5ce6f7d21ab887b9b5ad7e3d`、merge commit `934568ad911be23243b2b3c506360c806ca97503`、`merged_at` `2026-12-04T12:07:31Z`（2026-12-04 21:07 JST）である。base、head、merge commit はいずれも40桁であり、本エントリは桁を補完していない。
+5. **依存順**: 次の順で進める。前の段が GitHub 上で確認できるまで、次の段へ進まない。
+   1. 本 Decision Log 記録の merge と main の readback。
+   2. 上流 Issue #181 の新しい proposal、`implementation_start` 承認、route、実装、独立レビュー、CI、技術ゲート、別の merge 承認。
+   3. 上流 main の readback。
+   4. 下流 Issue #509 などを、scope と manifest の再評価と個別承認の対象として扱う。
+   5. ChatGPT と Codex の `settings_apply` は、それぞれ別の proposal、承認、実適用、独立 readback とする。二度貼りを避けるため、両方とも最終の下流 main SHA の後に実施する。
+
+## 背景・課題
+
+オーナーは、merge の実行者を特定の AI に固定したまま止める状態を、判断とゲートを残したうえで解消する方針を採択した。上流の実効ルールには、全ゲート成立後に AI が merge できる契約と、役割表上の merge 禁止が並んでいる。その改定候補が Issue #181（https://github.com/kikujizo/ai-harness/issues/181）である。下流には、既存ゲート成立後のmerge実行者にChatGPTも加えることを提案した既存Checkpoint https://github.com/kikujizo/ai-dev-workflow/issues/509 がある。範囲が狭く、上流の反映後に再評価する対象である。
+
+先に、判断、根拠、棄却案、下流同期と設定反映の順序、取り消し手順を、上流 `docs/decisions.md` へ1件残す。実効ファイル、役割文書、Workflow、権限、設定、下流リポジトリは、この記録では変えない。
+
+上流 `AGENTS.md` の包括規則は、後続 AI が真実として参照する Decision Log への書き込みを `risk=high` とする。固定 base `8e894dc5d754bc8bec47aff0bd5dce579a0a421a` の該当箇所は https://github.com/kikujizo/ai-harness/blob/8e894dc5d754bc8bec47aff0bd5dce579a0a421a/AGENTS.md である。記録時点の上流 main も同じ SHA である。そのため本記録は高リスク Checkpoint として、独自の実装開始承認と、発効点では別 scope の承認を要する。
+
+## 採用する方針
+
+- 上記5点を、Issue #182 の本文と同じ意味で1件の Accepted Decision に記録する。
+- 規約変更の発効後に merge を実行できるのは、必要条件、GitHub 権限、対象リポジトリへのアクセスを持ち、固定対象について既存ゲートが成立している AI である。
+- 実行者を増やしても、判断、独立レビュー、PM 判定、CI、技術ゲート、高リスクの scope 別人間承認、v2 record の readback と validation は残す。
+- SHA は API の40桁をそのまま照合する。不一致と桁不足は merge 停止である。
+- PR #546 は当時の契約で完了した履歴として残し、新方針の説明例に使わない。
+- Issue #181 と下流 Issue #509 などは、それぞれ独立した Checkpoint のまま、上の依存順でのみ進む。
+- 設定の貼付は ChatGPT と Codex で分け、最終の下流 main SHA の後に行う。
+- 本方針は、G1〜G6、高リスク分類、独立レビュー、週3回上限、CI、技術ゲート、別 scope、v2 record/readback、費用制約を新設も緩和もしない。追加課金は導入しない。
+
+## 採用しない方針 / 却下した代替案
+
+- **オーナーの方針採択を `implementation_start`、`merge`、`settings_apply`、`execution` の承認として使う**: メリットは、工程が一つに見えること。デメリットは、採択コメントが、未提示の固定 subject と proposal に対するそれらの承認ではないと明記していること。却下理由は、設計判断の採択と発効点の承認を分ける契約に反すること。
+- **本 Decision Log の記録だけで merge 実行権を発効させる**: メリットは、記録と同時に実行者が増えること。デメリットは、実効ルール、権限、承認が未変更のまま実行権だけが先に立つこと。却下理由は、発効が Issue #181 と別 scope の承認に属すること。
+- **PR #546 を新方針の遡及適用例にする、または本記録で PR #546 を変更する**: メリットは、直近の完了例を新方針の説明に使えること。デメリットは、当時の契約と承認の意味が後から変わること。却下理由は、契約が変わるまでは現行契約を適用する、という判断4に反すること。
+- **Issue #181 の実効ルール変更、または下流 Issue #509 の本文と manifest の変更を本記録に同梱する**: メリットは、依存する変更が一度に見えること。デメリットは、承認 subject、manifest、リスクが混ざること。却下理由は、それぞれを独立 Checkpoint として保つ、という判断5に反すること。
+- **ChatGPT と Codex の設定反映を1回にまとめ、最終の下流 main SHA より前に貼る**: メリットは、貼付回数が減って見えること。デメリットは、上流と下流の版が揃う前の貼付になり、二度貼りが残ること。却下理由は、設定を別々に扱い、両方とも最終下流 SHA の後に行う、という判断5に反すること。
+- **39桁などの SHA を推測で40桁へ補完する、または HEAD、base、main、レビュー、CI、proposal、record の不一致のまま merge する**: メリットは、転記ミスで処理が止まらないこと。デメリットは、別 HEAD や別 proposal への承認流用になること。却下理由は、API の40桁をそのまま照合し、不一致では停止する、という判断3に反すること。
+- **実装者が自分の独立 verdict を作る、または自己承認する**: メリットは、担当の往復が減ること。デメリットは、Actor≠Gate が崩れること。却下理由は、実装者と独立 verdict、および高リスクの人間承認を分ける、という判断2に反すること。
+- **G1〜G6、高リスク分類、Codex 独立レビュー、Claude Code 追加レビューの週3回上限、CI、技術ゲート、別 scope、v2 record/readback を緩めて実行者を増やす**: メリットは、手順が短く見えること。デメリットは、実行者の分離が判断とゲートの省略にすり替わること。却下理由は、既存ゲートを維持し、役割、承認、レビュー権限を新設も拡大もしない、という判断2に反すること。
+- **自動 SHA 照合を本 Checkpoint で実装する**: メリットは、桁不足を機械的に止められること。デメリットは、Decision Log 追記の範囲を超えること。却下理由は、必要性を PM が別に評価する、という判断3に反すること。
+- **実行者を増やすために追加課金のある経路を導入する**: メリットは、候補が増えること。デメリットは、費用制約を超えること。却下理由は、追加課金なしを維持するスコープに反すること。
+
+## 判断理由
+
+- 出典を採択コメント1件と、その対象である監査要件1件に固定し、Issue #182 の判断1〜5と同じ意味で5点へ分けた。要約が採択を超えないようにした。
+- 実行者を判断者から分けることと、既存ゲートを残すことは同時に必要である。片方だけでは、役割、承認、レビュー権限を新設も拡大もしない、という条件を満たせない。
+- PR #546 の API 観測値を40桁のまま書き、新方針の例から外すことで、完了済みの処理とこれからの契約変更を混ぜない。
+- Issue #181 と下流 Issue #509 などを独立のまま依存順に置くことで、記録の merge が実効ルールや下流同期の承認にならない。
+- SHA の完全一致、桁不足の拒否、不一致時の停止、自己承認禁止、Actor≠Gate を判断本文に置いた。
+- Accepted の意味を同じエントリに書くことで、記録の merge を merge 実行権の発効と読む事故を防ぐ。
+- 包括規則により、この追記自体が `risk=high` である。不可逆4カテゴリへ直接該当しないことを理由に、通常リスクへ下げない。
+
+## リスク（不可逆4カテゴリ、および包括規則の該当有無）
+
+本 Checkpoint（`docs/decisions.md` への記録追記）について:
+
+- ① 秘匿・個人情報: 非該当
+- ② 課金: 非該当。費用制約は維持し、追加課金は導入しない
+- ③ 権限・パイプライン自己変更: 非該当。`AGENTS.md`、`CLAUDE.md`、役割文書、Workflow、権限、設定は変更しない
+- ④ 不可逆データ操作: 非該当
+
+**包括規則に該当する。** 後続 AI が本エントリを正本として判断に使うため、`risk=high` とする。不可逆4カテゴリへ直接該当しないことを理由に通常リスクへ下げない。
+
+最大の懸念は、Accepted を merge 実行権の発効と読み、独立レビュー、CI、技術ゲート、別 scope の承認を欠いたまま後続を発効させることである。本エントリは `HIGH_RISK_TECH_GATE: passed` を宣言しない。
+
+## 影響範囲
+
+- `docs/decisions.md`（本エントリの追記のみ）
+- 変更しない: 既存の Decision 本文、`AGENTS.md`、`CLAUDE.md`、役割文書、Workflow、権限、設定、Issue #181（https://github.com/kikujizo/ai-harness/issues/181）の本文と manifest、下流リポジトリ、下流 Issue #509（https://github.com/kikujizo/ai-dev-workflow/issues/509）の本文と manifest、PR #546（https://github.com/kikujizo/ai-dev-workflow/pull/546）
+
+本記録の反映だけでは、merge 実行権も実効ルールも設定も変わらない。
+
+## 取り消し手順
+
+- 記録 PR の merge 前に判断を撤回する場合は、PM へ差し戻し、当該 PR を発効させない。
+- merge 後に記録自体を取り消す場合は、別の承認済み Checkpoint で、当該 PR の revert、または履歴を保持した `Superseded` の記録を行う。正本への書き込みは包括規則に該当するため、その時点のリスク分類、独立レビュー、CI、技術ゲート、必要な人間承認を新規に成立させる。古い承認は流用しない。
+- 文書の revert は可能である。後続 AI が本記録を参照して既に実施した操作の副作用は、記録の訂正や revert だけでは戻せない場合がある（**不可逆**）。撤回時は、その影響を別途評価する。
+- 本記録の撤回だけでは、Issue #181 と下流 Issue の実効ルールは変わらない。未発効なら発効を止めて再評価する。発効済みの契約変更を戻す場合は、別 Checkpoint で対象ファイルを整合して戻す。
+
+## 見直す条件
+
+次のいずれかが起きた場合は、本記録を黙って改訂せず、別途 PM 評価へ戻す。
+
+- オーナーがこの方針を撤回または置換した場合
+- 本方針が、必要なゲートと衝突した場合（衝突した側を黙って緩和せず、PM へ戻す）
+- 40桁の SHA、または実際の利用権限を確認できない場合
+- 本 scope が `docs/decisions.md` 以外へ広がりそうな場合（広げず Codex 技術 PM へ戻す）
+
+## 次アクション
+
+- [x] Cursor が `docs/decisions.md` へ本エントリを追記し、Issue #182 専用の記録 PR を作成する
+- [ ] Codex が固定 HEAD で、受け入れ条件の照合を技術レビューより先に行う。実装者は独立 verdict を作成しない
+- [ ] 高リスクの追加レビュー。実装依頼 https://github.com/kikujizo/ai-harness/issues/182#issuecomment-7412088660 は、今週の Claude Code 追加レビュー起動記録が 3/3 のため Claude Code を起動しない、と記録している。週3回上限の規則自体は維持する。適格な別 AI 候補で確保し、候補がなければ省略せず `blocked` とする
+- [ ] 固定 HEAD の期待 CI と、別主体による `HIGH_RISK_TECH_GATE` の確認。実装担当は `passed` を自己確定しない
+- [ ] 別 scope=`merge` の人間 approve と、v2 record の readback。subject は `pr:#<N>@<40-hex HEAD>` とする。本 implementation_start は流用しない
+- [ ] 記録 PR の merge と main の readback。本 PR では merge しない
+- [ ] 読み戻した上流 main SHA の後に、Issue #181 を新しい proposal から評価する（本 PR ではやらない）
+- [ ] 上流 main の readback の後に、下流 Issue #509 などの scope と manifest を再評価し、個別承認する（本 PR ではやらない）
+- [ ] ChatGPT と Codex の `settings_apply` は、最終の下流 main SHA の後に、別 proposal、別承認、実適用、独立 readback として扱う（本 PR ではやらない）

@@ -4385,7 +4385,7 @@ Related PRs: なし
 
 ## 背景・課題
 
-オーナーは、merge の実行者を特定の AI に固定したまま止める状態を、判断とゲートを残したうえで解消する方針を採択した。上流の実効ルールには、全ゲート成立後に AI が merge できる契約と、役割表上の merge 禁止が並んでいる。その改定候補が Issue #181（https://github.com/kikujizo/ai-harness/issues/181）である。下流には、ChatGPT に限った実行者を定める既存 Checkpoint https://github.com/kikujizo/ai-dev-workflow/issues/509 がある。範囲が狭く、上流の反映後に再評価する対象である。
+オーナーは、merge の実行者を特定の AI に固定したまま止める状態を、判断とゲートを残したうえで解消する方針を採択した。上流の実効ルールには、全ゲート成立後に AI が merge できる契約と、役割表上の merge 禁止が並んでいる。その改定候補が Issue #181（https://github.com/kikujizo/ai-harness/issues/181）である。下流には、既存ゲート成立後のmerge実行者にChatGPTも加えることを提案した既存Checkpoint https://github.com/kikujizo/ai-dev-workflow/issues/509 がある。範囲が狭く、上流の反映後に再評価する対象である。
 
 先に、判断、根拠、棄却案、下流同期と設定反映の順序、取り消し手順を、上流 `docs/decisions.md` へ1件残す。実効ファイル、役割文書、Workflow、権限、設定、下流リポジトリは、この記録では変えない。
 

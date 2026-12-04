@@ -4252,3 +4252,105 @@ PR #172 は実効 AI ルールを変えるカテゴリ③の `risk=high` 案件�
 - [ ] PR #172 を新 main へ追従し、新 HEAD で manifest・CI・変更前契約の独立レビュー・技術ゲートを再確認する
 - [ ] PR #172 固有の merge 承認のあと、AI が merge する
 - [ ] 上流mainの反映・読み戻し後、概要文書の同期は別の通常リスク候補IssueでPM評価する。既存の下流Issue #534 は着手範囲を再評価し、承認済み範囲を越える場合に新proposalを作成する。設定への再貼付は発効後の別 `settings_apply` として扱う。
+
+---
+
+# Decision: 現行対話レーンは既存の権限内で判断地点まで連続処理する（Issue #178）
+
+Date: 2026-12-04
+Status: Accepted
+Related Issues: #178, #177
+Related PRs: なし
+
+## 決定事項
+
+オーナーが採択した現行対話レーンの進行方針を、1件の Accepted 記録として残す。出典は https://github.com/kikujizo/ai-dev-workflow/issues/82#issuecomment-7399665059 。永続化対象の実装 Checkpoint は https://github.com/kikujizo/ai-harness/issues/177 であり、本記録はそのルール改定、下流同期、設定反映を含まない。
+
+**Status: Accepted が表すもの**は、この進行方針の採択である。`implementation_start`、`merge`、`settings_apply`、`execution` の承認ではない。固定 subject、scope、HEAD の承認、独立レビュー、CI、技術ゲート、v2 record の readback は、それぞれの対象と scope で別途成立させる。本記録の implementation_start 承認（https://github.com/kikujizo/ai-harness/issues/178#issuecomment-7400696776）は merge へ流用しない。
+
+方針の中身は次の5点で、互いに置き換えない。
+
+1. **連続進行**: 現行の対話レーンでは、明示された目的と、その時点で有効な権限・割当・承認の範囲に収まる工程を続ける。途中経過だけでは止めない。
+2. **直接取得と記録**: GitHub の一次資料を直接取得する。記録できるときは GitHub へ記録する。人間に技術判定、転記、不要な再指示をさせない。
+3. **人間への報告境界**: 人間向けの最終報告は原則、完了、人間の実際の意思決定、AI では解消できない停止に限る。
+4. **承認窓口**: 承認の質問は原則、人間の回答を直接観測して記録できる ChatGPT 窓口に集約する。同じ承認を別の窓口で重ねて答えさせない。既存の、許可された代理経路は維持する。
+5. **能力が足りないときの引継ぎ**: 起動、書込み、または権限が足りないときは、その時点でできる処理を終える。残件は最小の引継ぎ1件にまとめる。存在しない自動化や実行権限を仮定しない。
+
+## 背景・課題
+
+オーナーは、将来の自動化の完成を待たず、現在の手動の対話レーンで手順を改善することを要求した。停止条件は、人間の判断が必要になる地点である。前回の将来設計評価（https://github.com/kikujizo/ai-dev-workflow/issues/82#issuecomment-7399556824）より、現行手順の改善を優先する。
+
+この採択は方針決定である。上流の共通正本へルールとして書き込む作業は Issue #177（https://github.com/kikujizo/ai-harness/issues/177）であり、本 Issue の merge と main の読み戻しの後に、manifest をその新 main SHA へ固定し直してから別 proposal で評価する。
+
+上流 `AGENTS.md` の包括規則は、後続 AI が真実として参照する Decision Log への書き込みを `risk=high` とする（固定 base `f0a180ce745b9e9f5baff1dacafffe9dc3066494` の https://github.com/kikujizo/ai-harness/blob/f0a180ce745b9e9f5baff1dacafffe9dc3066494/AGENTS.md ）。そのため本記録は高リスク Checkpoint として、独自の実装開始承認と、発効点では別 scope の承認を要する。
+
+## 採用する方針
+
+- 上記5点を、オーナー採択コメントと同じ意味で1件の Accepted Decision に記録する。
+- 処理してよい範囲は、明示された目的と、既存の有効な権限・割当・承認の内側に限る。
+- GitHub から直接読み、書けるときは GitHub に残す。チャットだけに判断を残さない。
+- 人間へ返すのは原則、完了、人間が決める事項、AI では解けない停止である。
+- 承認質問は原則、ChatGPT 窓口に集約する。許可された代理経路、別 scope、固定 HEAD、独立レビュー、CI、v2 record の readback と検証、費用制約は維持する。
+- 起動、書込み、権限が不足するときは、済んだ作業と残る最小引継ぎ1件で止める。
+- 本方針は、固定 subject、scope、HEAD、独立レビュー、CI、技術ゲート、v2 record/readback、費用制約を新設も緩和もしない。
+- Issue #177 のルール改定、下流同期、ChatGPT と Codex の設定反映は、本記録では変更しない。設定が未反映の間も、現行規約で可能な上記の運用は行う。
+
+## 採用しない方針 / 却下した代替案
+
+- **オーナーの方針採択を implementation_start、merge、settings_apply、execution の承認として使う**: 採択コメント自身が、方針決定はそれらの代替ではないと明記している。却下。
+- **本記録の implementation_start 承認を merge に流用する**: scope が違う。却下。
+- **Issue #177 のルール改定、下流同期、設定反映をこの記録と同時に行う**: 対象と承認が混ざる。却下。
+- **工程ごとの途中経過を人間へ報告して次の指示を待つ**: 採択された停止条件は、人間の判断が必要な地点である。却下。
+- **GitHub を直接読めるのに、人間へ転記や技術判定を求める**: 採択が禁じている。却下。
+- **承認質問を ChatGPT 以外の窓口でも重ねて出す**: 二重回答になるため却下。許可された代理経路は維持する。
+- **起動できない実行手段や、未実装の自動化があるものとして先へ進む**: 能力不足時は最小引継ぎにまとめる、という採択に反する。却下。
+- **固定 subject、scope、HEAD、独立レビュー、CI、技術ゲート、v2 record/readback、費用制約を、連続処理のために省略する**: 既存ゲートの維持が採択に含まれている。却下。
+
+## 判断理由
+
+- 出典はオーナー採択コメント1件に固定し、要約が採択を超えないように5点へ分けた。
+- 連続進行、直接取得と記録、報告境界、承認窓口、能力不足時の引継ぎは、止め方と依頼先が違うため同じ文に混ぜない。
+- 方針の採択と発効点の承認を同じ Status に書くと、後続 AI が記録の merge を実装許可や merge 許可と読む。Accepted の意味をエントリ内に書いた。
+- 包括規則により、この追記自体が risk=high である。通常リスクへ下げない。
+
+## リスク（不可逆4カテゴリ、および包括規則の該当有無）
+
+本 Checkpoint（`docs/decisions.md` への記録追記）について:
+
+- ① 秘匿・個人情報: 非該当
+- ② 課金: 非該当。費用制約は維持し、追加課金は導入しない
+- ③ 権限・パイプライン自己変更: 非該当。`AGENTS.md`、`CLAUDE.md`、Workflow、設定は変更しない
+- ④ 不可逆データ操作: 非該当
+
+**包括規則に該当する。** 後続 AI が本エントリを正本として判断に使うため、`risk=high` とする。不可逆4カテゴリへ直接該当しないことを理由に通常リスクへ下げない。
+
+最大の懸念は、Accepted を実装開始や merge の許可と読み、独立レビューや別 scope の承認を欠いたまま後続を発効させることである。本エントリは `HIGH_RISK_TECH_GATE: passed` を宣言しない。
+
+## 影響範囲
+
+- `docs/decisions.md`（本エントリの追記のみ）
+- 変更しない: Issue #177（https://github.com/kikujizo/ai-harness/issues/177）の本文と manifest、`AGENTS.md`、`CLAUDE.md`、役割文書、Workflow、権限、設定、下流の説明文書、ChatGPT と Codex の設定貼付
+
+本記録の反映だけでは、実効ルールも設定も変わらない。
+
+## 取り消し手順
+
+- 記録 PR の merge 前に判断を撤回する場合は、PM へ差し戻し、当該 PR を発効させない。
+- merge 後に記録自体を取り消す場合は、別の承認済み Checkpoint で、当該 PR の revert、または履歴を保持した `Superseded` の記録を行う。正本への書き込みは包括規則に該当するため、その時点のリスク分類、独立レビュー、CI、技術ゲート、必要な人間承認を新規に成立させる。古い承認は流用しない。
+- 文書の revert は可能である。後続 AI が本記録を参照して既に進めた処理の副作用は、記録の訂正だけでは戻せない場合がある（**不可逆**）。
+
+## 見直す条件
+
+- オーナーがこの進行方針を撤回または置換した場合
+- 連続処理が、固定 subject、scope、HEAD、独立レビュー、CI、技術ゲート、v2 record/readback、費用制約のいずれかと衝突した場合（衝突した側を黙って緩和せず、PM へ戻す）
+- 承認を直接観測して記録できる窓口が ChatGPT 以外へ移る場合
+- 本 scope が `docs/decisions.md` 以外へ広がりそうな場合（広げず Codex 技術 PM へ戻す）
+
+## 次アクション
+
+- [ ] Codex が受け入れ条件の照合を技術レビューより先に行う
+- [ ] 高リスクの追加レビュー（Claude Code、または正規の独立候補。省略しない）
+- [ ] 固定 HEAD の CI と、別主体による `HIGH_RISK_TECH_GATE` の確認（実装担当は passed を自己確定しない）
+- [ ] 別 scope=`merge` の人間 approve と、v2 record の readback（本 implementation_start は流用しない）
+- [ ] 記録 PR の merge と main の読み戻し
+- [ ] 読み戻した main SHA で Issue #177 の manifest を再固定し、別 proposal で implementation_start を評価する（本 PR ではやらない）

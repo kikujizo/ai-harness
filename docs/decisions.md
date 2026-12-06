@@ -4472,3 +4472,103 @@ Related PRs: なし
 - [ ] 読み戻した上流 main SHA の後に、Issue #181 を新しい proposal から評価する（本 PR ではやらない）
 - [ ] 上流 main の readback の後に、下流 Issue #509 などの scope と manifest を再評価し、個別承認する（本 PR ではやらない）
 - [ ] ChatGPT と Codex の `settings_apply` は、最終の下流 main SHA の後に、別 proposal、別承認、実適用、独立 readback として扱う（本 PR ではやらない）
+
+---
+
+# Decision: 直接観測した人間承認の監査recordと完成済みAI引継ぎを実効ルールへ書く（Issue #190）
+
+Date: 2026-12-06
+Status: Accepted
+Related Issues: #190, #187, #189
+Related PRs: なし
+
+## 決定事項
+
+人間の対象固定回答を直接観測した AI が v2 監査recordを作成できること、および次の AI へ直接連携できないときだけ完成済み引継ぎプロンプトを1件出すことを、上流の実効ルールと対象の役割文書へ書く。親設計は https://github.com/kikujizo/ai-harness/issues/187 、引継ぎ義務は https://github.com/kikujizo/ai-harness/issues/189 、実装 Checkpoint は https://github.com/kikujizo/ai-harness/issues/190 である。
+
+**Status: Accepted が表すもの**は、この方針を固定9ファイルの実装として書くという採択である。本エントリ単独では main 上の実効ルールは変わらない。実効は、上流 PR と下流 PR の両方が merge され、それぞれの main を readback した時点である。片方だけの merge を完了と扱わない。本 Issue の `implementation_start` 承認 https://github.com/kikujizo/ai-harness/issues/190#issuecomment-7455849247 は、proposal https://github.com/kikujizo/ai-harness/issues/190#issuecomment-7453141496 の `scope=implementation_start` と `proposed_route=cursor` にだけ対応する。正式 route は https://github.com/kikujizo/ai-harness/issues/190#issuecomment-7455918355 である。`merge`、`settings_apply`、`execution` へ流用しない。subject は `issue:#190@sha256:97dfc4fd9e67` である。
+
+方針の中身は次の5点で、互いに置き換えない。
+
+1. **直接観測者の監査record**: `recorded_by` は `ChatGPT|codex|cursor|claude-code|human` である。AI の値は、その AI が人間との同一対話で対象固定の `approve` または `deny` を直接観測した監査 attestation を識別する。`human` は、人間自身が record 本文を書いた場合だけである。quoted、handoff、summary、Issue 転載、第三者報告だけでは記録しない。
+2. **記録は承認ではない**: 記録者は承認判断者にならない。record の作成は実装、merge、`settings_apply`、`execution` を許可しない。固定 subject / scope / proposal / route、active record の一意性、supersedes、GitHub readback、field 一致、fail-closed、独立レビュー、CI、技術ゲート、別 scope の発効点承認は維持する。AI の verdict を人間の approve にしない。
+3. **記録のための転送を必須にしない**: 直接観測した AI が書けるときは、その AI が record を書く。記録と readback のためだけに別の AI を起動しない。観測していない AI が、別の AI の観測を自分の観測として記録しない。同一 GitHub account や App の author metadata は、人間の物理投稿の証明にも、どの AI が観測したかの証明にも使わない。暗号署名、課金、新しい権限は追加しない。
+4. **遡及しない**: 本ルールの発効より前の直接観測は、自動では v2 record にならない。同じ直接観測者が利用できるときに明示的な新規 attestation を作る場合だけ記録する。https://github.com/kikujizo/ai-dev-workflow/issues/550 の既存承認や、他 Issue の承認は流用しない。Issue #550、Workflow、workflow run、queued run は変更しない。
+5. **完成済み引継ぎプロンプト**: 次工程を他 AI へ直接引き継げないときだけ、宛先、exact repo と Issue/PR URL、目的、次工程、既存記録 URL、権限と停止条件を含むプロンプトを1件提示する。必要なら固定 HEAD または base SHA を含める。人間に文章の作成、編集、再転記をさせない。直接連携できるとき、および次工程がないときは出さない。プロンプト自体は承認ではなく、scope、route、権限を拡張しない。
+
+## 背景・課題
+
+現行正本は `recorded_by=ChatGPT|human|claude-code` とし、Codex と Cursor による record 作成を禁止していた。人間が Codex に直接 `approve` と答えても、記録のためだけに ChatGPT へ中継する必要があった。Issue #189 は、直接連携できないあいだ、人間が次の AI へ完成済みプロンプトを1回貼るだけで足りることを要求している。
+
+固定 base は、上流 `952fbcc3ea7a753d5c2c801ee59efa259afa1d6e`、下流 `934568ad911be23243b2b3c506360c806ca97503` である。変更対象は上流5ファイルと下流4ファイルだけである。上流 Issue #185 / PR #186（https://github.com/kikujizo/ai-harness/pull/186）も `docs/decisions.md` へ追記している。本エントリは、その未 merge の追記を本文へ取り込まない。両方が main に入るときは、双方の追記を残す。
+
+上流 `AGENTS.md` の包括規則は、後続 AI が真実として参照する Decision Log への書き込みを `risk=high` とする。本変更は加えて、承認と AI の実行ルールを変えるカテゴリ③である。
+
+## 採用する方針
+
+- 上記5点を、Issue #190 の受け入れ条件と同じ意味で、上流 `AGENTS.md`、`.agents/skills/pm-review/SKILL.md`、`docs/harness/roles/chatgpt.md`、`docs/harness/roles/codex.md`、本エントリへ書く。下流は同じ意味を、下流の既存文面を崩さない4ファイルへ同期する。
+- 正例は、直接観測した AI または人間本人の record、GitHub からの readback、scope を増やさない引継ぎプロンプトである。負例は、第三者転載、曖昧回答、`deny` の進行、別 scope、古い HEAD、author metadata だけを証明にすること、AI の自己承認、別 Issue の承認流用である。正例と負例の本文は上流 `AGENTS.md` の承認節と現行対話レーンに置く。
+- ChatGPT と Codex の貼付設定は、この変更では更新しない。リポジトリへ反映しただけでは貼付済みと主張しない。貼付は別の `settings_apply` である。
+- 独立レビュー、CI、`HIGH_RISK_TECH_GATE`、merge 承認は、この implementation_start では確定しない。本エントリは `HIGH_RISK_TECH_GATE: passed` を宣言しない。
+
+## 採用しない方針 / 却下した代替案
+
+- **観測していない ChatGPT が、Codex の報告を自分の直接観測として記録する**: メリットは、記録者を従来の窓口に固定できること。デメリットは、観測のねつ造になること。却下理由は、直接観測だけを有効にすること。
+- **発効前の承認、とくに Issue #550 の承認を、新ルールで自動的に v2 record にする**: メリットは、止まっている案件が記録なしで進むこと。デメリットは、遡及と承認の流用になること。却下理由は、同じ直接観測者による明示的な新規 attestation だけを許すこと。
+- **author metadata や GitHub App 名を、人間の物理投稿または観測 AI の証明にする**: メリットは、機械判定が短く見えること。デメリットは、同一 account では経路を区別できないこと。却下理由は、暗号署名や新権限を追加せず、metadata を証明と呼ばないこと。
+- **引継ぎプロンプトを merge や別 scope の承認として扱う**: メリットは、貼付1回で発効まで進むこと。デメリットは、プロンプトが承認契約を飛び越えること。却下理由は、プロンプトが承認でも scope 拡張でもないこと。
+- **PR #186 の Decision 本文を本差分へ取り込む**: メリットは、`docs/decisions.md` の末尾競合が先に消えること。デメリットは、別 Issue の scope を本 PR が吸収すること。却下理由は、双方の追記を保持し、本 PR は取り込まないこと。
+- **独立レビュー、CI、技術ゲート、別 scope の merge 承認を、この実装開始で済ませる**: メリットは、工程が一つに見えること。デメリットは、高リスクの発効点を省略すること。却下理由は、implementation_start を発効点へ流用しないこと。
+- **Workflow、#550、queued run をこの変更に含める**: メリットは、承認記録と実行停止を一度に触れること。デメリットは、固定 scope を超えること。却下理由は、それらを変更しないこと。
+
+## 判断理由
+
+- 出典を Issue #190 の固定 proposal と、その implementation_start record、正式 route に固定した。親 Issue #187 と引継ぎ Issue #189 の要求は、この5点に分けて超えないようにした。
+- 記録者と承認者を分け、metadata を証明から外し、遡及を禁止することで、記録者を増やしても自己承認と流用が増えないようにした。
+- プロンプトの必須項目と、直接連携できるときは出さない規則を、同じ実効ルールへ置いた。人間に技術文の作成をさせないことと、人間を証拠の転記者にしないことを混ぜなかった。
+- Accepted の意味を同じエントリに書いた。この記録の存在を、merge 許可や設定反映済みと読む事故を防ぐ。
+- 包括規則とカテゴリ③により、この変更は `risk=high` である。不可逆4カテゴリへ直接該当しないことを理由に、通常リスクへ下げない。
+
+## リスク（不可逆4カテゴリ、および包括規則の該当有無）
+
+本 Checkpoint について:
+
+- ① 秘匿・個人情報: 非該当。引継ぎプロンプトへ secret、個人情報、機密を含めない
+- ② 課金: 非該当。追加課金なし
+- ③ 権限・パイプライン自己変更: 該当。`AGENTS.md` と承認・AI実行ルールを変える。Workflow ファイル、リポジトリ権限、secret は変更しない
+- ④ 不可逆データ操作: 非該当
+
+**包括規則に該当する。** 後続 AI が本エントリと改定後の `AGENTS.md` を正本として使うため、`risk=high` とする。
+
+最大の懸念は、記録者の拡大を自己承認や発効点の省略と読むこと、または未 merge の文面を main の実効ルールと主張することである。本エントリは `HIGH_RISK_TECH_GATE: passed` を宣言しない。
+
+## 影響範囲
+
+- 上流: `AGENTS.md`、`.agents/skills/pm-review/SKILL.md`、`docs/harness/roles/chatgpt.md`、`docs/harness/roles/codex.md`、`docs/decisions.md`
+- 下流: `AGENTS.md`、`docs/harness/roles/chatgpt.md`、`docs/harness/roles/codex.md`、`docs/decisions.md`
+- 変更しない: 既存 Decision 本文、`CLAUDE.md`、Workflow、権限、secret、Issue #550、PR #186 の本文と差分、ChatGPT と Codex の貼付設定
+
+## 取り消し手順
+
+- 実装 PR の merge 前に判断を撤回する場合は、PM へ差し戻し、当該 PR を発効させない。
+- merge 後に撤回する場合は、別の承認済み Checkpoint で、上流と下流の両方を整合して revert するか、履歴を保持した `Superseded` を記録する。片方だけ戻した状態を完了と扱わない。古い承認は流用しない。
+- 文書の revert は可能である。後続 AI が本ルールを参照して既に作った record や進めた処理の副作用は、文書の revert だけでは戻せない場合がある（**不可逆**）。
+
+## 見直す条件
+
+次のいずれかが起きた場合は、本記録を黙って改訂せず、Codex 技術 PM へ戻す。
+
+- 固定 base、対象ファイル、または上記5点の意味を変える必要が生じた場合
+- 直接観測を、metadata や署名基盤なしでは監査できないことが判明した場合
+- 引継ぎプロンプトが、承認または scope 拡張として運用され始めた場合
+- ChatGPT または Codex の貼付設定を、別の `settings_apply` なしに反映済みと扱う必要が生じた場合
+
+## 次アクション
+
+- [x] Cursor が固定9ファイルへ本方針を書き、リポジトリごとの実装 PR を作成する
+- [ ] Codex が固定 HEAD で、受け入れ条件の照合を技術レビューより先に行う。実装者は独立 verdict を作成しない
+- [ ] 高リスクの追加レビュー。省略しない。適格な独立候補がなければ `blocked` とする
+- [ ] 固定 HEAD の期待 CI と、別主体による `HIGH_RISK_TECH_GATE` の確認。実装担当は `passed` を自己確定しない
+- [ ] 別 scope=`merge` の人間 approve と、v2 record の readback。本 implementation_start は流用しない。上流と下流の両方を merge し、各 main を readback する
+- [ ] ChatGPT と Codex の貼付設定は、別の `settings_apply` まで未反映として扱う
+- [ ] main の readback 後に、直接観測者が record を書き、次の AI が GitHub からその URL を読む経路で、人間の再転記が0回であることを確認する。直接起動できない経路では、完成済みプロンプト1件の貼付だけで次工程が正本を読むことを確認する

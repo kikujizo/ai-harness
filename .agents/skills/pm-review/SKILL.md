@@ -42,7 +42,7 @@ description: GitHub Issueや実装依頼を技術PMとして評価するSkill。
 
 1. **record version**: 新規は `HUMAN_APPROVAL_RECORD: v2` 必須（PR #135 implementation_startのv1移行例外URLのみ除外）
 2. **approval_source**: `approval_source=human_explicit_response` のみ有効。それ以外は `approval_record_provenance_unverifiable`
-3. **recorded_by**: `ChatGPT|human|claude-code` のみ許可。`codex|cursor` は `approval_record_provenance_unverifiable`（自己承認禁止）
+3. **recorded_by**: `ChatGPT|codex|cursor|claude-code|human` のみ許可。直接観測でない材料（quoted / handoff / summary / Issue転載 / 第三者報告）だけを根拠にした record、および AI が自分の verdict を人間承認として記録したものは `approval_record_provenance_unverifiable`（自己承認禁止）。author login や `performed_via_github_app` だけでは真正性を証明しない
 4. **承認源泉**: 人間の明示 `approve|deny` を直接観測していないrecordは無効。推定・流用禁止
 5. **GitHub metadata**: author login / `performed_via_github_app` 単独で人間の物理的UI投稿を証明しない
 6. **active一意**: 同一 `subject+scope+proposal_url` でactive recordは1件。0件→`approval_record_missing`、2件以上→`approval_record_ambiguous`
@@ -83,7 +83,7 @@ PM評価コメント（Checkpoint / 実装方針2〜4行 / 受け入れ条件の
   高リスクは人間approve後に `route` を確定（承認前は `PROPOSED_ROUTE` のみ提示）、
   例外時のみClaude Code（`route=claude-code`）、独立AIへの再ルーティング、または `blocked`。
   `route=codex` は新設しない。
-- **Codex / Cursorは `HUMAN_APPROVAL_RECORD` を作成しない**（ルート`AGENTS.md`承認節参照）
+- **直接観測した AI だけが `HUMAN_APPROVAL_RECORD` を作成する**。Codex / Cursor も、人間の対象固定回答を同一対話で直接観測した場合に限り作成できる。自分の verdict を承認にしない。quoted / handoff / summary / Issue 転載だけでは作成しない。記録は実装、merge、`settings_apply`、`execution` を許可しない（ルート`AGENTS.md`承認節参照）
 
 ## 制約
 

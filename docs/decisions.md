@@ -4472,3 +4472,116 @@ Related PRs: なし
 - [ ] 読み戻した上流 main SHA の後に、Issue #181 を新しい proposal から評価する（本 PR ではやらない）
 - [ ] 上流 main の readback の後に、下流 Issue #509 などの scope と manifest を再評価し、個別承認する（本 PR ではやらない）
 - [ ] ChatGPT と Codex の `settings_apply` は、最終の下流 main SHA の後に、別 proposal、別承認、実適用、独立 readback として扱う（本 PR ではやらない）
+
+---
+
+# Decision: Claude Code追加レビューの週次上限撤廃を実効前に記録する（Issue #185）
+
+Date: 2026-12-05
+Status: Accepted
+Related Issues: #185, #184
+Related PRs: なし
+
+## 決定事項
+
+オーナーが採択した、Claude Code追加レビューの週次上限を撤廃する方針を、実効ルールの変更より先に、1件の Accepted 記録として残す。出典は https://github.com/kikujizo/ai-dev-workflow/issues/536#issuecomment-7429633249 。親Checkpointは https://github.com/kikujizo/ai-harness/issues/184 。本記録の対象は https://github.com/kikujizo/ai-harness/issues/185 であり、実効ルール、役割文書、下流同期、設定反映、タスク登録、実ホスト実行を含まない。
+
+**Status: Accepted が表すもの**は、この採択方針の記録である。実効ルールの発効ではない。本 Issue https://github.com/kikujizo/ai-harness/issues/185 の `implementation_start` 承認 https://github.com/kikujizo/ai-harness/issues/185#issuecomment-7434768197 は、proposal https://github.com/kikujizo/ai-harness/issues/185#issuecomment-7433111410 の `scope=implementation_start` と `proposed_route=cursor` にだけ対応する。`merge`、`settings_apply`、`execution` へ流用しない。subject は `issue:#185@sha256:12a1bcb6e303` である。
+
+方針の中身は次の4点で、互いに置き換えない。
+
+1. **撤廃する対象**: Claude Code追加レビューの週次回数、残数照合、残数不明時の停止を廃止する。オーナー指示の文言は「Claude Codeはいつでも使えます。週次制限は無意味なので現時点から破棄」である。
+2. **実効までの境界**: 本 Decision Log の追記と、その記録PRの merge だけでは実効ルールは変わらない。上流の実効ルールと必要な役割文書、および下流文書の別 Checkpoint が完了するまでは、現行 `AGENTS.md` の週次計数、上限、残数照合、残数不明時の停止を適用する。固定 base `952fbcc3ea7a753d5c2c801ee59efa259afa1d6e` の正本は https://github.com/kikujizo/ai-harness/blob/952fbcc3ea7a753d5c2c801ee59efa259afa1d6e/AGENTS.md の「Claude Code追加レビューの週次計数（正本）」である。記録時点の上流 main も同じ SHA である。
+3. **維持する安全契約**: 高リスク案件の追加レビュー必須、レビュー独立、自己レビュー禁止、Claude Code自身が実装した場合の独立レビュー、既存の承認境界、その他の技術ゲートを維持する。週次上限だけを撤廃する採択であり、安全ゲートは緩和しない。高リスク追加レビューは省略しない。現行規則の下で Claude Code を起動できないときは、適格な独立AI候補へ振り向け、候補がなければ `blocked` とする。
+4. **この記録が発効させないもの**: 実効ルール変更、下流同期、設定反映、レビュー省略。既存 Decision 本文は変更しない。Issue #173（https://github.com/kikujizo/ai-harness/issues/173）の週3回の数え方と、Issue #182（https://github.com/kikujizo/ai-harness/issues/182）の週3回上限維持の文言も、本記録では書き換えず、`Superseded` にもしない。
+
+## 背景・課題
+
+オーナーは、Claude Codeの週次レビュー上限を現時点から破棄すると指示した。記録コメントは、正本に週次上限の記述が残っているため、指示の記録と、正本および下流の更新を分ける、と述べている。親 Issue #184（https://github.com/kikujizo/ai-harness/issues/184）は、その採択を上流と下流へ矛盾なく反映する順序を、Decision Log の先行記録から始めると定めている。
+
+Issue #185（https://github.com/kikujizo/ai-harness/issues/185）は、その先行記録だけを扱う。承認済みの範囲は、採択方針の記録と実効開始を分け、実効ルールと上下流文書の別 Checkpoint が完了するまでは現行の週次計数を適用する、と定めている。
+
+上流 `AGENTS.md` の包括規則は、後続 AI が真実として参照する Decision Log への書き込みを `risk=high` とする。固定 base `952fbcc3ea7a753d5c2c801ee59efa259afa1d6e` の該当箇所は https://github.com/kikujizo/ai-harness/blob/952fbcc3ea7a753d5c2c801ee59efa259afa1d6e/AGENTS.md である。そのため本記録は高リスク Checkpoint として、独自の実装開始承認と、発効点では別 scope の承認を要する。
+
+## 採用する方針
+
+- 上記4点を、Issue #185 の受け入れ条件と同じ意味で1件の Accepted Decision に記録する。
+- 撤廃対象は、週次回数、残数照合、残数不明時の停止である。
+- 上流の実効ルールと役割文書、および下流文書の同期が GitHub 上で確認できるまで、現行 `AGENTS.md` の週次計数を適用する。
+- 高リスク追加レビューの必須、レビュー独立、自己レビュー禁止、実装者本人に対する独立レビュー、承認境界、技術ゲートは残す。
+- 本記録の反映後も、実効ルール変更、下流同期、設定反映、レビュー省略は未発効のままである。
+- 既存 Decision 本文は履歴として残す。過去エントリの Status 変更が必要かは、実効ルール同期の別 Checkpoint が判断する。本記録はその書き換えを許可しない。
+- 依存順は次のとおりとする。前の段が GitHub 上で確認できるまで、次の段へ進まない。
+  1. 本 Decision Log 記録の merge と main の readback。
+  2. 読み戻した上流 main SHA の後に、親 Issue #184 の順序に従い、上流 `AGENTS.md` と必要な役割文書から週次計数、上限、残数不明時の停止を除く別 Checkpoint。
+  3. その上流 main の readback の後に、下流 `ai-dev-workflow` の既存契約を維持して同期する別 Checkpoint。
+  4. 設定反映、タスク登録、AI設定への貼付、実ホスト実行は、それぞれの別対象と別 scope に残す。
+
+## 採用しない方針 / 却下した代替案
+
+- **オーナー採択、または本 Accepted を、現行 `AGENTS.md` の週次計数を今すぐ止める許可として使う**: メリットは、オーナーの「現時点から破棄」を記録と同時に運用へ載せられること。デメリットは、承認済みの Issue #185 が、同期完了までは現行の週次計数を適用すると分けていること。却下理由は、採択の記録と実効開始を分ける契約に反すること。
+- **本記録の merge を、実効ルール変更、下流同期、設定反映、レビュー省略の発効として使う**: メリットは、後続の工程が一度に進んで見えること。デメリットは、未変更の実効ルールと承認が先に飛ばされること。却下理由は、それらが別 Checkpoint と別 scope に属すること。
+- **本記録の `implementation_start` 承認を `merge`、`settings_apply`、`execution` に流用する**: メリットは、承認が一つに見えること。デメリットは、scope と subject が違うこと。却下理由は、実装開始承認を発効点へ流用しない契約に反すること。
+- **`AGENTS.md`、`CLAUDE.md`、役割文書、下流、設定、タスク、実ホストの変更を本記録に同梱する**: メリットは、依存する変更が一度に見えること。デメリットは、manifest、subject、リスクが混ざること。却下理由は、Issue #185 の変更対象が `docs/decisions.md` の追記1件であること。
+- **週次記録が上限に達していること、または将来撤廃されることを理由に、高リスク追加レビューを省略する**: メリットは、起動できない Claude Code を待たずに通過できること。デメリットは、必須レビューが欠けること。却下理由は、省略を禁止し、適格な独立候補がなければ `blocked` とする契約に反すること。
+- **既存 Decision 本文を本 PR で書き換え、または `Superseded` にする**: メリットは、週3回の古い文言と新しい採択が同じファイルで矛盾して見えなくなること。デメリットは、過去の判断の意味が後から変わること。却下理由は、既存本文と過去の判断を変更しない、という受け入れ条件に反すること。
+- **`docs/decisions.md` だけの差分であることを理由に通常リスクへ下げる**: メリットは、発効点の人間承認を省略できること。デメリットは、後続 AI が誤った正本を承認済みルールと読むこと。却下理由は、包括規則が Decision Log への書き込みを `risk=high` とすること。
+- **本エントリで `HIGH_RISK_TECH_GATE: passed` を宣言する**: メリットは、記録と同時に技術ゲートが済んだように見えること。デメリットは、実装担当が別主体の判定を先取りすること。却下理由は、技術ゲートの最終判定を実装担当が自己確定しない契約に反すること。
+- **実装者が自分の独立 verdict を作る**: メリットは、担当の往復が減ること。デメリットは、レビュー独立が崩れること。却下理由は、自己レビューを禁止する契約に反すること。
+
+## 判断理由
+
+- 出典をオーナー指示の記録1件に固定し、Issue #185 の受け入れ条件と同じ意味で4点へ分けた。要約が採択を超えないようにした。
+- 撤廃対象を週次回数、残数照合、残数不明時の停止に限った。高リスク追加レビューの必須、独立性、自己レビュー禁止、実装者本人の独立レビュー、承認境界、技術ゲートは同じエントリに残した。
+- Accepted の意味を同じエントリに書いた。記録の merge を、週次上限の運用停止や実効ルールの発効と読む事故を防ぐ。
+- 既存の Issue #173（https://github.com/kikujizo/ai-harness/issues/173）と Issue #182（https://github.com/kikujizo/ai-harness/issues/182）の本文を残すことで、過去の週3回の判断を本記録が黙って無効にしたことにはならない。
+- 依存順を親 Issue #184 の順序に合わせ、記録の merge が上流改定や下流同期の承認にならないようにした。
+- 包括規則により、この追記自体が `risk=high` である。不可逆4カテゴリへ直接該当しないことを理由に、通常リスクへ下げない。
+
+## リスク（不可逆4カテゴリ、および包括規則の該当有無）
+
+本 Checkpoint（`docs/decisions.md` への記録追記）について:
+
+- ① 秘匿・個人情報: 非該当
+- ② 課金: 非該当。費用制約は維持し、追加課金は導入しない
+- ③ 権限・パイプライン自己変更: 非該当。`AGENTS.md`、`CLAUDE.md`、役割文書、Workflow、権限、設定は変更しない
+- ④ 不可逆データ操作: 非該当
+
+**包括規則に該当する。** 後続 AI が本エントリを正本として判断に使うため、`risk=high` とする。不可逆4カテゴリへ直接該当しないことを理由に通常リスクへ下げない。
+
+最大の懸念は、Accepted を週次上限の即時廃止と読み、現行の週次計数、独立レビュー、別 scope の承認を欠いたまま後続を発効させることである。本エントリは `HIGH_RISK_TECH_GATE: passed` を宣言しない。
+
+## 影響範囲
+
+- `docs/decisions.md`（本エントリの追記のみ）
+- 変更しない: 既存の Decision 本文、`AGENTS.md`、`CLAUDE.md`、役割文書、Workflow、権限、設定、タスク、実ホスト、Issue #184（https://github.com/kikujizo/ai-harness/issues/184）の本文、下流リポジトリ
+
+本記録の反映だけでは、週次上限の運用も、実効ルールも、設定も変わらない。同期完了までは現行 `AGENTS.md` の週次計数を適用する。
+
+## 取り消し手順
+
+- 記録 PR の merge 前に判断を撤回する場合は、PM へ差し戻し、当該 PR を発効させない。
+- merge 後に記録自体を取り消す場合は、別の承認済み Checkpoint で、当該 PR の revert、または履歴を保持した `Superseded` の記録を行う。正本への書き込みは包括規則に該当するため、その時点のリスク分類、独立レビュー、CI、技術ゲート、必要な人間承認を新規に成立させる。古い承認は流用しない。
+- 文書の revert は可能である。後続 AI が本記録を参照して既に実施した操作の副作用は、記録の訂正や revert だけでは戻せない場合がある（**不可逆**）。撤回時は、その影響を別途評価する。
+- 本記録の撤回だけでは、未着手の実効ルール同期は始まらない。同期が既に発効している場合は、別 Checkpoint で対象ファイルを整合して戻す。
+
+## 見直す条件
+
+次のいずれかが起きた場合は、本記録を黙って改訂せず、別途 PM 評価へ戻す。
+
+- オーナーがこの採択方針を撤回または置換した場合
+- 実効ルール同期が、維持するとした安全契約と衝突した場合（衝突した側を黙って緩和せず、PM へ戻す）
+- 過去エントリの週3回の文言を、本記録の承認で書き換える必要が生じた場合（本記録では書き換えない）
+- 本 scope が `docs/decisions.md` 以外へ広がりそうな場合（広げず Codex 技術 PM へ戻す）
+
+## 次アクション
+
+- [x] Cursor が `docs/decisions.md` へ本エントリを追記し、Issue #185 専用の記録 PR を作成する
+- [ ] Codex が固定 HEAD で、受け入れ条件の照合を技術レビューより先に行う。実装者は独立 verdict を作成しない
+- [ ] 高リスクの追加レビュー。route 確定 https://github.com/kikujizo/ai-harness/issues/185#issuecomment-7434805022 は、現行週次記録が 3/3 のため Claude Code を起動しない、と記録している。本エントリはその計数を再監査しない。同期完了までは現行の週次計数を適用し、追加レビューは省略しない。適格な別 AI 候補で確保し、候補がなければ `blocked` とする
+- [ ] 固定 HEAD の期待 CI と、別主体による `HIGH_RISK_TECH_GATE` の確認。実装担当は `passed` を自己確定しない。自動 trigger の期待 workflow は、固定 base 上の `Issue manifest diff` と `Fail-closed success propagation` である。`Harness dispatch pilot` は `workflow_dispatch` のみのため、この自動ゲートの期待集合に入れない
+- [ ] 別 scope=`merge` の人間 approve と、v2 record の readback。subject は `pr:#<N>@<40-hex HEAD>` とする。本 implementation_start は流用しない
+- [ ] 記録 PR の merge と main の readback。本 PR では merge しない
+- [ ] 読み戻した上流 main SHA の後に、親 Issue #184 の順序で、上流の実効ルールと必要な役割文書から週次計数を除く別 Checkpoint を評価する（本 PR ではやらない）
+- [ ] その上流 main の readback の後に、下流 `ai-dev-workflow` を同期する別 Checkpoint を評価する（本 PR ではやらない）
+- [ ] 設定反映、タスク登録、AI設定への貼付、実ホスト実行は、別対象と別 scope のままにする（本 PR ではやらない）

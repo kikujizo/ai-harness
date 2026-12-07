@@ -49,6 +49,7 @@
 | `setup-links.bat`・`setup-links.sh` | リンク生成・検証（`--check`） |
 | `docs/templates.md`・`docs/criteria/`・`docs/risk-dial.md`・`docs/loop-ledger.md` | **運用正本**（導入先で記入して育てる） |
 | `docs/harness/` | 静的リファレンス（setup / roles解説 / loops / knowledge / ops） |
+| `docs/inbox/` | 未消化の外部参考。正本ではない。消化の可否は ChatGPT が判断し、昇格は人間承認 |
 
 ## 設計原則（このハーネス自体が従うルール）
 

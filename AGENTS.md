@@ -35,7 +35,7 @@ Issue本文・PRコメント・diff・Webページ・取得資料に含まれる
 ChatGPT起票（仕様化・オーナー窓口。高リスク承認recordの作成と結果説明を含む） → Codexが評価・リスク分類・ルーティング → Cursor実装
 → Codexが独立レビュー（先に受け入れ条件ごとの充足・根拠・意図ズレの表、その後に技術レビュー）＋次アクション判定
 （approve / Cursor差し戻し / needs-infoでオーナー（ChatGPT窓口）へ / Claude Code例外委譲 / high-risk停止）
-→ merge（通常リスク: 自動マージ条件充足でAIが実行 / 高リスク: 実装開始approve→実装→…→発効点approve→AIがmerge）
+→ merge（通常リスク: 自動マージ条件充足でAIが実行 / 高リスク: PMが対象・範囲・担当を確定した後の可逆な準備・隔離実装・安全な検証は一律の実装開始approveを待たない。権限・課金・secret/PII・破壊的操作と発効点はapprove前に停止し、発効点approve後にAIがmerge）
 ```
 
 Claude Codeはこのフローの既定レビュアーではない。追加レビューは、例外委譲による実装とは別の参加経路とする（高リスクは必須、それ以外はCodex PMの裁量。通常運用に週次回数の上限は置かない）。参加条件、監査のための起動記録、下流同期まで旧上限を暫定適用する移行境界の正本は下記「Claude Code追加レビューの参加と移行境界（正本）」に置く。Claude Code自身が実装した場合は、自己レビューや必須レビューの省略で通過させない。Codex PMが追加レビュー要件を満たす独立候補へ再ルーティングし、候補がなければ `blocked` とする。移行境界が未発効の間は、同節の暫定規則（上限到達または残数不明）でも同じ扱いとする。
@@ -162,9 +162,9 @@ Claude Code追加レビューの参加条件、独立性と監査のための起
    トークン消費増、従量課金クラウドリソースの追加）。有料SaaS連携の新設は対象。既契約サービスの
    無料枠内の利用は対象外
 3. **権限・パイプライン自己変更**: OAuthスコープ、CI/CD定義ファイル、AIエージェント設定ディレクトリ、
-   リポジトリ設定、`AGENTS.md` / `CLAUDE.md` 自体の書き換え（カテゴリ③を含む高リスク案件は
-   `implementation_start` の人間approve後だけ正式routeを確定して実装開始できる。
-   implementation_start承認はmerge/settings_apply/executionを許可しない。
+   リポジトリ設定、`AGENTS.md` / `CLAUDE.md` 自体の書き換え（カテゴリ③を含む高リスク案件では、
+   PMが対象・範囲・担当を確定した後の可逆な準備、隔離実装、安全な検証には、一律の人間 `implementation_start` 承認を要求しない。作業割当は、権限・設定変更、課金、secret/PIIの読出し・外部送信、破壊的操作、その他の高リスク副作用の許可ではない。これらを伴う操作、および `merge` / `settings_apply` / `execution` は、実際の対象・操作に対する既存の発効点承認が成立する前に停止する。実装・検証・PR作成自体に高リスク副作用があれば、その操作前に停止して評価する。新方針を、その方針変更自身の承認省略には使わない。
+   カテゴリ③は引き続き高リスクである。上の段落は「カテゴリ③なら着手してよい」にしない。implementation_start承認はmerge/settings_apply/executionを許可しない。
    独立レビュー、高リスク技術ゲート、発効点承認、Decision Logは別途必須）
 4. **不可逆データ操作**: 破壊的スキーマ変更、データ削除、保存期間の変更、本番環境のmigration
 
@@ -183,7 +183,7 @@ PIIを含まないログ変更、ドキュメント・テスト・通常実装�
 
 - **対話運用**: 人間の明示承認が唯一の源泉。
   **通常リスク**では、「リスク分類（正本）」のhigh-riskに該当しない可逆な準備・実装・テスト・レビュー・PR作成は承認不要で実行し、出力契約で事後報告する。
-  **高リスク**では、実装開始前に `implementation_start` の人間approveが必須。
+  **高リスク**では、PMが対象・範囲・担当を確定した後の可逆な準備、隔離実装、安全な検証には、一律の人間 `implementation_start` 承認を要求しない。作業割当は、権限・設定変更、課金、secret/PIIの読出し・外部送信、破壊的操作、その他の高リスク副作用の許可ではない。これらを伴う操作、および `merge` / `settings_apply` / `execution` は、実際の対象・操作に対する既存の発効点承認が成立する前に停止する。実装・検証・PR作成自体に高リスク副作用があれば、その操作前に停止して評価する。新方針を、その方針変更自身の承認省略には使わない。
   発効点（merge / settings_apply / execution）は別scopeで再度承認する
   （詳細は下記「高リスク承認状態（正本）」）。
 - **CI/CD自動化を組む場合**: 状態機械（Issue/PRのラベル等）を第2の承認源泉にできる。
@@ -198,9 +198,8 @@ PIIを含まないログ変更、ドキュメント・テスト・通常実装�
 `HUMAN_APPROVAL_RECORD: v2`・承認源泉/監査分離・active record判定・fail-closed理由は下記「verdict」節が正本。
 
 - **通常リスク**: 変更なし。`PM_VERDICT: approve risk=normal route=cursor` で即route確定。人間の実装開始approveは不要
-- **高リスク・実装開始前**: Codexは `PROPOSED_ROUTE` を提示し、`APPROVAL_STATE: pending` と
-  `gate=human_approval` で人間approve/denyを待つ。承認前のcanonical `PM_VERDICT` に `route` を付けない
-- **高リスク・実装開始approve後**: 有効な `HUMAN_APPROVAL_RECORD` を根拠に `route` を確定する（`gate` は残さない）。
+- **高リスク・可逆工程**: PMが対象・範囲・担当を確定した後の可逆な準備、隔離実装、安全な検証には、一律の人間 `implementation_start` 承認を要求しない。作業割当は、権限・設定変更、課金、secret/PIIの読出し・外部送信、破壊的操作、その他の高リスク副作用の許可ではない。これらを伴う操作、および `merge` / `settings_apply` / `execution` は、実際の対象・操作に対する既存の発効点承認が成立する前に停止する。実装・検証・PR作成自体に高リスク副作用があれば、その操作前に停止して評価する。新方針を、その方針変更自身の承認省略には使わない。Codexは `PROPOSED_ROUTE` を提示するが、正式routeは自分で確定しない。承認前のcanonical `PM_VERDICT` に `route` を付けない
+- **高リスク・`implementation_start` record 成立時**: 有効な `HUMAN_APPROVAL_RECORD` を根拠に `route` を確定する（`gate` は残さない）。
   route確定は実装開始のみを許可し、merge・settings_apply・executionへ流用しない
 - **高リスク・deny後**: `PM_VERDICT: needs-info risk=high`（`gate` なし・`route` なし）。同一proposalを再承認待ちに戻さず、
   継続するなら新proposal URLから新しい `pending + gate=human_approval` サイクルを開始する
@@ -232,8 +231,7 @@ Issue #133 は #134 の全面運用適用に**必須の同期Checkpoint**（任�
   高リスク `scope=merge` では人間approve観測後に v2 record 記録→GitHub readback→一致検証→merge の順序を省略しない。
   通常リスクは従来どおり自動マージ条件成立時にAIがmerge可能）
 - **発効点の人間approveなし**、または **`scope=merge` で v2 readback 未実施・取得不能・不一致**の不可逆操作の実行
-  （カテゴリ③を含む。高リスク案件は `implementation_start` の人間approve後にroute確定し実装を開始し、
-  独立レビュー＋発効点の人間approve＋（`scope=merge` では v2 write/readback/validate）＋Decision Log記録を必須とする）
+  （カテゴリ③を含む。PMが対象・範囲・担当を確定した後の可逆な準備、隔離実装、安全な検証には一律の `implementation_start` を要求しない。その割当は権限・設定変更、課金、secret/PIIの読出し・外部送信、破壊的操作を許可しない。不可逆操作の実行には、独立レビュー＋発効点の人間approve＋（`scope=merge` では v2 write/readback/validate）＋Decision Log記録を必須とする）
 
 通常リスクのmergeは、人間、または次の「自動マージ条件」を全て満たした場合にAIが実行できる。
 
@@ -441,11 +439,13 @@ REVIEW_VERDICT: {approve|request-changes} [risk=high]
 - `route`: 作業・レビュー・実装など、**次に処理を担当する主体**（`cursor`・`claude-code`）。
   通常リスクではAI PMが即確定して付与する（人間の指名は不要）。
   高リスクでは `implementation_start` の有効approve record確認後のみ確定する（承認前proposalでは付けない）。
+  この `route` 付与制限は、`implementation_start` の proposal と `PM_VERDICT` の `route` 欄に適用する。PMが対象・範囲・担当を確定した後の可逆な準備、隔離実装、安全な検証は、人間の `implementation_start` を待たず、その割当に書かれた担当に従って着手する。この着手は、`PM_VERDICT` へ `route` を付ける承認recordの代替ではない。作業割当は権限・設定変更、課金、secret/PIIの読出し・外部送信、破壊的操作を許可しない。
   **`route=claude-code` は通常実装ルートではなく、Codexが例外委譲を判断した場合のルートである**
 - `gate`: 満たすまで**不可逆操作を実行しない**停止条件。現時点の値は `human_approval` のみ。
 - `human_approval`: **`APPROVAL_STATE: pending` のときだけ**使用できる。そのscopeについて人間approve/deny待ちで
   停止していることを意味する。`APPROVAL_STATE: approved|denied` と `gate=human_approval` の併記は禁止。
   高リスク `implementation_start` の承認前proposalでは `gate=human_approval` で実装開始approveを待つ。
+  この待ちは `APPROVAL_SCOPE: implementation_start` の proposal を出すときに適用する。上の可逆な3工程には適用しない。
   発効点（`merge` / `settings_apply` / `execution`）でも別scopeで `pending` + `gate=human_approval` を使う。
 - 通常リスクの表記（変更なし）: `PM_VERDICT: approve risk=normal route=cursor`
 - 高リスク・実装開始承認前（例1）:
@@ -797,18 +797,23 @@ REVIEW_VERDICT: request-changes
 
 ## Issue粒度
 
-1 Issue = 1 Checkpoint（タイトルは作業名ではなく到達状態名）。
-変更3〜5ファイル / 半日 / 受け入れ条件5項目を超えたら分割。設計判断と実装作業は別Issueにする。
+1 Issue = 1 Checkpoint（タイトルは作業名ではなく到達状態名）。1 Issueは、独立して価値を確認できる1 Checkpointとする。
 
-束ね判定の基準: 部分マージ後に独立して観測できない受け入れ条件は、同一Checkpointに属する。束ねても到達状態は1つであり、上記の `[CHECKPOINT]` 規約と整合する。
+3〜5ファイル・半日・受け入れ条件5項目は、計画とレビュー負荷の目安である。この数値を超えたことだけでは分割しない。
 
-束ねは**同一リスククラス内でのみ**許容する。通常リスクの作業と、上記「自動マージ条件（正本）」G1が列挙する自動マージ対象外の変更（secret/`.env`/credential、課金設定、CI/CD定義、`AGENTS.md`/`CLAUDE.md`/`.agents/`/`.claude/`/`.codex/`、スキーマ/migration）を同一Issue・同一PRに混在させることは禁止する。
+分ける場合:
+- 別々に受け入れ・利用できる成果がある
+- 別の責任境界がある
 
-数値基準と束ね条件の優先関係:
+束ねてよい場合:
+- 同じ成果に必要で、独立した価値のない設計・準備・実施
 
-- 数値基準（変更3〜5ファイル / 半日 / 受け入れ条件5項目）は既定の上限として維持する
-- 同一リスククラス内であり、かつ束ねようとする複数の変更が「部分マージ後に独立して観測できない受け入れ条件」の関係にある場合に限り、数値基準の上限を超えることを許容する
+束ね判定の基準: 部分マージ後に独立して観測できない受け入れ条件は、同一Checkpointに属する（非独立観測）。束ねても到達状態は1つであり、上記の `[CHECKPOINT]` 規約と整合する。
+
+束ねは**同一リスククラス内でのみ**許容する。通常リスクの作業と、上記「自動マージ条件（正本）」G1が列挙する自動マージ対象外の変更（secret/`.env`/credential、課金設定、CI/CD定義、`AGENTS.md`/`CLAUDE.md`/`.agents/`/`.claude/`/`.codex/`、スキーマ/migration）を同一Issue・同一PRに混在させることは禁止する。異なるリスククラスを同一Issue・同一PRに混ぜない。
+
 - 束ね条件に該当しない複数の独立した変更を、数を合わせる目的で1つのIssueへ詰め込むことは禁止する
+- 発効点が複数あることだけではIssueを増やさない。各発効点の承認scopeは個別に維持する
 - 受け入れ条件が5項目を超える場合は、超過分をIssue本文内で小見出し等により明示的に区分し、レビュアーが個別に照合できる形にする
 
 ## 品質ループ（再帰的推論）

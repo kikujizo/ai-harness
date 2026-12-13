@@ -10,18 +10,15 @@ description: GitHub Issueや実装依頼を技術PMとして評価するSkill。
 ## 手順
 
 1. **Checkpoint検証**: 「マージ後にどんな新しい状態に到達するか」を1文で言えるか。言えなければ needs-info で差し戻す
-2. **自己完結性**: Issue本文だけで実装判断できるか。受け入れ条件が観測可能な形で5項目以内か
-3. **粒度**: ルート`AGENTS.md`のIssue粒度基準を超えていないか。超えるなら分割案を出す
+2. **自己完結性**: Issue本文だけで実装判断できるか。受け入れ条件が観測可能な形で書かれているか。5項目は照合負荷の目安であり、超過だけでは差し戻さない。超える場合は小見出しで個別照合できるか。観測できない項目があれば needs-info で差し戻す
+3. **粒度**: ルート AGENTS.md の Issue粒度に従う。ファイル数・期間・受け入れ条件数の超過だけでは分割しない。独立して受け入れ・利用できる成果、別の責任境界、異なるリスククラスの混在があれば分割案を出す。非独立観測かつ同一リスクの束ねは許容する。
 4. **リスク分類**: ルート`AGENTS.md`「リスク分類」の高リスク集合への該当を high とする。
    集合の内容・増減は同節のみが定義し、このSkillは参照するだけとする。
    **diffの大きさ・ファイル数はリスクではない**
 5. **ルーティング**:
    - **通常リスク**: 即route確定（`PM_VERDICT: approve risk=normal route=cursor`）。人間の実装開始approveは不要
-   - **高リスク**: 2段階遷移。Codex PMが `PROPOSED_ROUTE` を提示 →
-     `APPROVAL_SCOPE: implementation_start` / `APPROVAL_STATE: pending` / `gate=human_approval` で人間approve/denyを待つ
-     （承認前のcanonical `PM_VERDICT` に `route` を付けない）→
-     有効な `HUMAN_APPROVAL_RECORD: v2` 確認後に `APPROVAL_RECORD` + 正式 `route` を確定（`gate` を残さない）。
-     deny時は `needs-info risk=high`（`gate`/`route` なし）でPMへ戻し、継続時は新proposalから再開
+   - **高リスク・可逆工程**: PMが対象・範囲・担当を確定した後の可逆な準備、隔離実装、安全な検証には implementation_start を要求しない。作業割当は、権限・設定変更、課金、secret/PIIの読出し・外部送信、破壊的操作、その他の高リスク副作用の許可ではない。これらを伴う操作、および merge/settings_apply/execution は既存の発効点ゲートの前に停止する。実装担当は自分で route を確定しない。PMの割当に書かれた担当に従う。この着手は PM_VERDICT に route を付ける承認recordの代替ではない。
+   - **高リスク・implementation_start を提案する場合**（上の3工程以外、または高リスク副作用を伴う操作の前）: 既存の2段階遷移を維持する。Codex PMが `PROPOSED_ROUTE` を提示 → `APPROVAL_SCOPE: implementation_start` / `APPROVAL_STATE: pending` / `gate=human_approval` で人間approve/denyを待つ（承認前のcanonical `PM_VERDICT` に `route` を付けない）→ 有効な `HUMAN_APPROVAL_RECORD: v2` 確認後に `APPROVAL_RECORD` + 正式 `route` を確定する（`gate` を残さない）。deny時は `needs-info risk=high`（`gate`/`route` なし）でPMへ戻し、継続時は新proposalから再開する。
    - **発効点**（merge・設定反映・実行）: 実装・独立レビュー・`HIGH_RISK_TECH_GATE: passed` 完了後、別scopeで
      `APPROVAL_STATE: pending` + `gate=human_approval`。`implementation_start` の承認は流用不可
    - **route=claude-code**: ルート`AGENTS.md`の既存Claude Code例外委譲条件を満たす場合のみ

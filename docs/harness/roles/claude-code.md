@@ -22,7 +22,7 @@ Claude Codeは標準フロー（ChatGPT/Codex/Cursor中心）に**常駐しな�
 
 代理参加時は、**代理した役割・理由をGitHubコメントに明記**する（`AGENTS.md`「GitHubドリヴン記録」）。
 
-例外委譲時も高リスク `implementation_start` のv2承認順序に従う。人間approve前に正式routeを自己確定しない。
+例外委譲時も、正式routeを自分で確定しない。PMが確定した対象・範囲・担当の内側で、可逆な準備・隔離実装・安全な検証だけを進める。権限・設定変更、課金、secret/PIIの読出し・外部送信、破壊的操作、その他の高リスク副作用、および merge / settings_apply / execution は、既存の発効点承認の前に停止する。
 `implementation_start` の承認は merge / settings_apply / execution へ流用しない。
 
 Claude Codeが実装した場合のレビューは Codex（受け入れ条件照合＋技術）。不足時は独立AIへ再ルーティング。候補がなければ `blocked`。

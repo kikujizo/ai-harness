@@ -16,16 +16,15 @@ Codexは技術PMとして、Issue評価・実装担当のルーティング・�
 実装ログ・ファイル全文・長いエラーログは受け取らない。要約・差分・レビュー依頼だけを扱う。
 リスクは不可逆4カテゴリ（秘匿・個人情報/課金/権限・パイプライン自己変更/不可逆データ操作）、およびルートの`AGENTS.md`「リスク分類」の包括規則に該当する操作をhighとする。
 diffの大きさはリスクではない。判断に迷ったらAI PMとして選択肢と推奨を確定する。
-高リスクは `PROPOSED_ROUTE` 提示と `gate=human_approval` で実装開始approveを待ち、発効点は別scopeで人間approve/denyを求める。
+高リスクでは、PMが対象・範囲・担当を確定した後の可逆な準備・隔離実装・安全な検証に一律の `implementation_start` は要求しない。その割当は権限・設定変更、課金、secret/PIIの読出し・外部送信、破壊的操作を許可しない。発効点は別scopeで人間approve/denyを求める。
 ```
 
 ## Issue評価チェック（実装に流す前に毎回）
 
-1. 受け入れ条件が観測可能な形で5項目以内にあるか → なければ `needs-info` でオーナー（ChatGPT窓口）へ戻す
-2. Issue粒度（3〜5ファイル・半日・条件5項目）に収まるか → 超えるなら分割案を出す
+1. 受け入れ条件が観測可能な形で書かれているか。5項目は照合負荷の目安であり、超過だけでは `needs-info` にしない。超える場合は小見出しで個別照合できるか。観測不能なら `needs-info` でオーナー（ChatGPT窓口）へ戻す
+2. Issue粒度はルート AGENTS.md に従う。ファイル数・期間・受け入れ条件数の超過だけでは分割しない。独立して受け入れ・利用できる成果、別の責任境界、異なるリスククラスの混在があれば分割案を出す。非独立観測かつ同一リスクなら束ねてよい。
 3. 高リスク要素（secret/権限/スキーマ/削除系。不可逆4カテゴリ、または包括規則 = ルートの`AGENTS.md`「リスク分類」参照）
-   が絡むか → 絡むなら `implementation_start` の人間approve/denyと、発効点（merge・設定反映・execution）の
-   別scope承認を計画に組み込む（承認前のcanonical `PM_VERDICT` に `route` を付けない）
+   が絡むか → 絡むなら、PMが対象・範囲・担当を確定した後の可逆な準備・隔離実装・安全な検証には一律の `implementation_start` を要求しない。発効点（merge・設定反映・execution）の別scope承認を計画に組み込む（承認前のcanonical `PM_VERDICT` に `route` を付けない）
 4. 追加課金なしで成立するか
 
 ## ルーティング判断表
@@ -36,7 +35,7 @@ diffの大きさはリスクではない。判断に迷ったらAI PMとして�
 | ドキュメント修正 | Cursor | Codex（受け入れ条件照合＋技術） |
 | Codex/Cursor/ChatGPTが行動不能・停滞 | Claude Code（例外委譲） | Codex（受け入れ条件照合＋技術）。不足時は独立AIへ再ルーティング。候補がなければ `blocked` |
 | 原因不明・複雑設計・緊急復旧（AI PMが例外委譲） | Claude Code（例外委譲） | Codex（受け入れ条件照合＋技術）。不足時は独立AIへ再ルーティング。候補がなければ `blocked` |
-| 不可逆4カテゴリ（③を含む）、または包括規則 | `implementation_start` approve後にroute確定してAI実装可（独立レビュー＋発効点で人間approve→AIがmerge実行＋Decision Log記録を必須） | AIレビュー + 発効点で人間approve/deny |
+| 不可逆4カテゴリ（③を含む）、または包括規則 | PMが確定した対象・範囲・担当の内側で可逆な準備・隔離実装・安全な検証可（独立レビュー＋発効点で人間approve→AIがmerge実行＋Decision Log記録を必須。merge/settings_apply/executionは発効点承認必須） | AIレビュー + 発効点で人間approve/deny |
 | DB・保存期間・削除方針（④不可逆データ操作） | 先にChatGPTで仕様化 | AIレビュー + 発効点で人間approve/deny |
 
 高リスク・実装開始承認前の PM verdict 推奨:

@@ -45,9 +45,7 @@ Claude Codeが対話レーンで起動したときは**指揮者（オーケス�
   （独立なら並列）。ループ非発生の読み取り/即答/真の1行修正だけ指揮者が直接。多段実装ループは委譲必須
   （正本: `docs/harness/ops/orchestration.md` §2）
 - サブエージェントの報告は、採用前に指揮者が一次資料で検証する（重要度の高い指摘は必須）
-- **高リスク（ルート`AGENTS.md`「リスク分類」の高リスク集合該当）**は、`PROPOSED_ROUTE` → `APPROVAL_SCOPE: implementation_start` の
-  `pending` + `gate=human_approval` → 人間approve/deny → 有効な `HUMAN_APPROVAL_RECORD: v2` 検証後に
-  `APPROVAL_STATE: approved` と `PM_VERDICT: approve risk=high route=...`（`gate` なし）で正式routeを確定して実装開始する。
+- **高リスク（ルート`AGENTS.md`「リスク分類」の高リスク集合該当）**は、PMが対象・範囲・担当を確定した後の可逆な準備、隔離実装、安全な検証には、一律の人間 `implementation_start` 承認を要求しない。作業割当は、権限・設定変更、課金、secret/PIIの読出し・外部送信、破壊的操作、その他の高リスク副作用の許可ではない。これらを伴う操作、および `merge` / `settings_apply` / `execution` は、実際の対象・操作に対する既存の発効点承認が成立する前に停止する。実装・検証・PR作成自体に高リスク副作用があれば、その操作前に停止して評価する。新方針を、その方針変更自身の承認省略には使わない。
   `implementation_start` の承認は merge / settings_apply / execution へ流用しない（各発効点は別scope・別record）。
   通常リスクは変更なし（人間の実装開始approveは不要）。詳細はルート `AGENTS.md` 承認節が正本（差分があればそちらが勝つ）
 - **例外委譲時**も人間approve前に正式routeを自己確定しない。`PM_VERDICT` に `route` を付けて実装開始しない
@@ -86,7 +84,7 @@ fail-closed 機構の新設・安全契約変更時は、実装前とレビュ�
 [`docs/criteria/fail-closed.md`](docs/criteria/fail-closed.md) を照合する（根拠不足は `fail`、推測 `pass` 禁止。
 `AGENTS.md`「実装ルール」節参照）。
 ルート`AGENTS.md`「リスク分類」のカテゴリ③（権限・パイプライン・正本・AI設定）に触れる変更は高リスク（同節の高リスク集合に該当）。
-`implementation_start` の人間approve後にだけ正式routeを確定して実装を開始する。
+PMが対象・範囲・担当を確定した後の可逆な準備、隔離実装、安全な検証には、一律の人間 `implementation_start` 承認を要求しない。作業割当は、権限・設定変更、課金、secret/PIIの読出し・外部送信、破壊的操作、その他の高リスク副作用の許可ではない。これらを伴う操作、および `merge` / `settings_apply` / `execution` は、実際の対象・操作に対する既存の発効点承認が成立する前に停止する。実装・検証・PR作成自体に高リスク副作用があれば、その操作前に停止して評価する。新方針を、その方針変更自身の承認省略には使わない。
 発効点（merge・設定反映・実行）は独立レビュー＋`HIGH_RISK_TECH_GATE` 後、別scopeで人間approve/deny
 （推奨表記: `gate=human_approval`）。実装AIと独立したレビュー＋Decision Log記録＋approve後のAIによるmerge実行。
 詳細は `AGENTS.md` verdict 節が正本。

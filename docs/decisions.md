@@ -4585,3 +4585,61 @@ Issue #185（https://github.com/kikujizo/ai-harness/issues/185）は、その先
 - [ ] 読み戻した上流 main SHA の後に、親 Issue #184 の順序で、上流の実効ルールと必要な役割文書から週次計数を除く別 Checkpoint を評価する（本 PR ではやらない）
 - [ ] その上流 main の readback の後に、下流 `ai-dev-workflow` を同期する別 Checkpoint を評価する（本 PR ではやらない）
 - [ ] 設定反映、タスク登録、AI設定への貼付、実ホスト実行は、別対象と別 scope のままにする（本 PR ではやらない）
+
+---
+
+# Decision: E02/B02 — Issue粒度の数値基準を目安にし、高リスクの可逆工程から一律の implementation_start を外す（Issue #205）
+
+Date: 2026-12-13
+Status: Accepted
+Related Issues: #205, #188
+Related PRs: 未採番（上流PR作成後、この行だけを番号へ更新する）
+
+## 決定事項
+
+固定 base `1d06d1c61998df2f8d9f5464208ac8c671675e3b` の `AGENTS.md`「Issue粒度」にあった「数値超過で必ず分割する」「数値基準を既定の上限として維持する」「設計判断と実装作業は必ず別Issueにする」運用、および「高リスクなら実装開始前に一律 `implementation_start` の人間承認が必須」としていた運用を置き換える。3〜5ファイル・半日・受け入れ条件5項目は計画とレビュー負荷の目安とし、数値超過だけでは分割しない。同一リスククラス以外を束ねないこと、部分マージ後に独立して観測できない受け入れ条件の束ね基準は維持する。PMが対象・範囲・担当を確定した後の可逆な準備・隔離実装・安全な検証には一律の `implementation_start` を要求しない。作業割当は権限・設定変更、課金、secret/PIIの読出し・外部送信、破壊的操作を許可しない。`merge` / `settings_apply` / `execution` は別の発効点承認が必要。既存 Decision の本文・Status・過去の承認recordは変更しない。本記録は旧エントリを Superseded に書き換えない。`HUMAN_APPROVAL_RECORD: v2`、各発効点の個別承認、独立レビュー、`HIGH_RISK_TECH_GATE`、通常リスク G1〜G6、追加課金なしを維持する。この方針変更自体の採択には、変更前の `implementation_start` 承認（https://github.com/kikujizo/ai-harness/issues/205#issuecomment-7672205822）を用いた。新方針をその承認の省略理由にしない。
+
+## 背景・課題
+
+Issue #205（https://github.com/kikujizo/ai-harness/issues/205）および親 Issue #188（https://github.com/kikujizo/ai-harness/issues/188）で、数値基準による必須分割と高リスク案件への一律 `implementation_start` が、同一Checkpoint内の設計・準備・隔離実装・安全な検証を過剰に止めていた。発効点承認・v2 record・独立レビューは維持したまま、E02/B02 契約を上流10 pathへ反映する。
+
+## 採用する方針
+
+- Issue粒度: 独立成果・責任境界・異リスク混在で分割。非独立観測かつ同一リスクは束ね可。数値は目安のみ
+- 高リスク可逆工程: PM割当後の可逆な準備・隔離実装・安全な検証は `implementation_start` 不要
+- 発効点・副作用: merge/settings_apply/execution および権限・課金・secret/PII・破壊的操作は既存ゲートの前に停止
+
+## 採用しない方針 / 却下した代替案
+
+- **数値超過だけでの必須分割を維持する**: 同一Checkpointの非独立観測作業を不必要に分割するため却下
+- **高リスク一律 `implementation_start` を維持する**: 可逆工程まで停止し発効点契約と混同するため却下
+- **新しい APPROVAL_SCOPE や verdict 値の追加**: スキーマ拡張を避けるため却下
+
+## 判断理由
+
+- 正式routeコメント（https://github.com/kikujizo/ai-harness/issues/205#issuecomment-7672273730）と Issue #205 本文の E02/B02 契約に整合する
+- 同一リスク束ね・非独立観測・発効点別scopeは維持し、免除は単調性条件（可逆準備・隔離実装・安全な検証）に限定する
+
+## リスク（不可逆4カテゴリ、および包括規則の該当有無）
+
+本変更はカテゴリ③（`AGENTS.md` / `CLAUDE.md` / role / skill の実効文書）に該当し `risk=high`。包括規則にも該当（後続AIが正本として参照する）。①秘匿・②課金・④不可逆データ操作は非該当。本エントリは merge / settings_apply / execution の承認ではない。`HIGH_RISK_TECH_GATE: passed` を自己宣言しない。
+
+## 影響範囲
+
+- 上流10 path（`AGENTS.md`、`CLAUDE.md`、`docs/harness/roles/*.md`、`docs/harness/ops/orchestration.md`、`.agents/skills/pm-review` / `design-check`、`docs/templates.md`、`docs/decisions.md` 本追記）
+- 下流 `ai-dev-workflow` 13 path は上流 merge/readback 後の別Checkpoint
+
+## 取り消し手順
+
+このPRを revert する場合も、既存エントリの本文は戻さず、別記録で本エントリを Superseded にする。
+
+## 見直す条件
+
+- 上流 merge 後に下流同期で実効文書が衝突したとき
+- `implementation_start` v2 field 定義または発効点契約が変更されたとき
+
+## 次アクション
+
+- [ ] 独立レビュー（要件=ChatGPT、技術/PM=Codex、高リスク追加=Claude Code）
+- [ ] 本作業では merge しない
+- [ ] 下流13 path は上流 merge/readback 後

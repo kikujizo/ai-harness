@@ -4593,7 +4593,7 @@ Issue #185（https://github.com/kikujizo/ai-harness/issues/185）は、その先
 Date: 2026-12-13
 Status: Accepted
 Related Issues: #205, #188
-Related PRs: 未採番（上流PR作成後、この行だけを番号へ更新する）
+Related PRs: #207 https://github.com/kikujizo/ai-harness/pull/207
 
 ## 決定事項
 

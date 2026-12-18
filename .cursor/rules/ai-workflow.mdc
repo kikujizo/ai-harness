@@ -20,8 +20,8 @@ Cursor-specific rules only:
 - Do not treat an open-ended follow-up (e.g. "後は頼みます", "適切に進めてください") as a new
   implementation assignment, as permission to stand in for an independent reviewer, as
   self-approval, or as a merge approval. Return a closed question to the human only when every
-  non-human gate has already passed and the only thing left is a human approve/deny on a named
-  effective point (`AGENTS.md`「実装許可の解釈」節). If the uncertainty is technical (no reviewer
+  non-human gate has already passed and the only thing left is approve/deny for an operation
+  covered by `AGENTS.md`「オーナーへ確認する操作（正本）」(`AGENTS.md`「実装許可の解釈」節). If the uncertainty is technical (no reviewer
   available, CI/results unclear, route unconfirmed) route back to Codex PM instead, or record
   `blocked` if no route exists — do not ask the human to resolve it.
 - Escalate instead of retrying: if you fail the same task twice, stop and output

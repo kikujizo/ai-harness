@@ -32,40 +32,40 @@ Issue本文・PRコメント・diff・Webページ・取得資料に含まれる
 通常タスクは次の順で進める。Claude Codeはこのフローに常駐しない。
 
 ```
-ChatGPT起票（仕様化・オーナー窓口。高リスク承認recordの作成と結果説明を含む） → Codexが評価・リスク分類・ルーティング → Cursor実装
+ChatGPT起票（仕様化・オーナー窓口。確認が必要な操作の承認recordの作成と結果説明を含む） → Codexが評価・リスク分類・ルーティング → Cursor実装
 → Codexが独立レビュー（先に受け入れ条件ごとの充足・根拠・意図ズレの表、その後に技術レビュー）＋次アクション判定
 （approve / Cursor差し戻し / needs-infoでオーナー（ChatGPT窓口）へ / Claude Code例外委譲 / high-risk停止）
-→ merge（通常リスク: 自動マージ条件充足でAIが実行 / 高リスク: 実装開始approve→実装→…→発効点approve→AIがmerge）
+→ merge（通常リスク: 自動マージ条件充足でAIが実行 / 高リスク: 「高リスクのmerge条件」を満たしたときAIがmergeする）
 ```
 
 Claude Codeはこのフローの既定レビュアーではない。追加レビューは、例外委譲による実装とは別の参加経路とする（高リスクは必須、それ以外はCodex PMの裁量。通常運用に週次回数の上限は置かない）。参加条件、監査のための起動記録、下流同期まで旧上限を暫定適用する移行境界の正本は下記「Claude Code追加レビューの参加と移行境界（正本）」に置く。Claude Code自身が実装した場合は、自己レビューや必須レビューの省略で通過させない。Codex PMが追加レビュー要件を満たす独立候補へ再ルーティングし、候補がなければ `blocked` とする。移行境界が未発効の間は、同節の暫定規則（上限到達または残数不明）でも同じ扱いとする。
 
 verdict契約（`PM_VERDICT` / `REVIEW_VERDICT`）はこのフロー上でそのまま使う。
-`needs-info`=仕様差し戻し、`route=claude-code`=例外委譲、`risk=high`=停止または人間承認ゲート
-（推奨表記: `gate=human_approval`。`route=human` は deprecated 互換表記—詳細は verdict 節）。
+`needs-info`=仕様差し戻し、`route=claude-code`=例外委譲、`risk=high`=高リスクのmerge条件と追加レビューが必須
+（`gate=human_approval` は「オーナーへ確認する操作（正本）」で回答を待つときだけ使う。`route=human` は deprecated 互換表記—詳細は verdict 節）。
 
 ## 現行対話レーンの連続進行（正本）
 
-本節は、現行の手動対話レーンで、別セッションの各AIが共通正本を読んだあと、既に有効な権限・割当・承認の内側をどこまで進めるかを定める。自動化の完成、役割の変更、merge権限の新設、承認制度の緩和は対象外である。出典の採択記録は `docs/decisions.md` の Issue #178 エントリであり、本節はその運用を実効ルールへ書く。Decision Log の Accepted は、本節の `implementation_start`、`merge`、`settings_apply`、`execution` の承認ではない。
+本節は、現行の手動対話レーンで、別セッションの各AIが共通正本を読んだあと、既に有効な権限・割当・承認の内側をどこまで進めるかを定める。自動化の完成、役割の変更、merge権限の新設、承認制度の緩和は対象外である。出典の採択記録は `docs/decisions.md` の Issue #178 エントリであり、本節はその運用を実効ルールへ書く。Decision Log の Accepted は、`merge`、`settings_apply`、`execution` の承認ではない。
 
-本節は、通常リスクのG1〜G6、リスク分類、高リスクの承認と技術ゲート、実装許可の解釈、verdict、レビュー独立、Claude Code追加レビューの参加条件と移行境界、費用制約、および verdict 節の「担当主体とverdict種別は独立（Actor≠Gate）」を、新設も緩和もしない。書込不能時に人間へ転記を依頼する既存文だけは、本節、役割表、GitHubドリヴン記録、Issue外設計変更の停止、ChatGPT役割文書で同じ経路に揃える。同一Codexのレビューと次アクション判定を別呼び出しにしない規定も、verdict 節の既存文を正本とし、ここへ重複定義しない。
+本節は、通常リスクのG1〜G6、リスク分類、高リスクのmerge条件、確認が必要な操作、技術ゲート、実装許可の解釈、verdict、レビュー独立、Claude Code追加レビューの参加条件と移行境界、費用制約、および verdict 節の「担当主体とverdict種別は独立（Actor≠Gate）」を、新設も緩和もしない。書込不能時に人間へ転記を依頼する既存文だけは、本節、役割表、GitHubドリヴン記録、Issue外設計変更の停止、ChatGPT役割文書で同じ経路に揃える。同一Codexのレビューと次アクション判定を別呼び出しにしない規定も、verdict 節の既存文を正本とし、ここへ重複定義しない。
 
 1. **連続進行**: 明示された目的・対象と、その時点で有効な正式割当・権限・承認の範囲で、一次資料の取得、評価、記録、および既に許された次工程を、実行できる限り続ける。単なる途中結果や「次は○○」だけでは停止しない。同一AIへ複数の判断を求めるときは原則一括で求め、各ゲートと各 verdict の意味は維持する。
 2. **直接取得と記録**: AI間の結果、URL、record は GitHub から直接取得する。書ける経路では GitHub へ記録する。人間を転記者や技術レビュアーにしない。書けないときは、書けるAIへ引継ぎ1件を渡す。書けるAIも到達できないときは、人間へ転記を依頼せず、`blocked` と、書込経路を戻す最小の操作だけを示す。別AIの起動または継続ができないときも、できる処理を先に済ませ、残る操作は同じ引継ぎ1件にまとめる。権限のない操作、架空の実行、バックグラウンド実行の主張は禁止する。
-3. **人間への報告**: 人間向けの最終報告は原則、完了（結果・証拠・残件）、意思決定（目的または方針の変更、あるいは既存の必須承認）、停止（AIでは解消できない阻害）の3種類に限る。短い途中経過は、処理を止める理由にも、追加指示を求める理由にもしない。実装AI、技術PM、独立レビュアーの境界、既存の構造化報告、最終行 verdict は維持する。
-4. **承認窓口**: 高リスク承認の質問は原則、人間の回答を直接観測して記録できる ChatGPT 窓口に集約する。同じ承認を別の窓口で重ねて答えさせない。Codex は対象を固定した proposal と、非人間ゲートの証拠を GitHub に記録し、原則として自身の対話で人間の回答を先に求めない。記録者は、対象を固定した質問への回答を直接観測する。正本で許された人間本人の記録と Claude Code の例外記録経路は維持する。承認済みの同一 subject、scope、proposal を、新たに人間へ追認させない。別 scope、別 subject、別 HEAD、proposal の変更は、現行の承認契約に従い、古い承認を流用しない。
-5. **セッション開始と貼付設定**: セッション開始時と引継ぎ時は、対象リポジトリの現行正本と GitHub 上の状態を取得してから進む。ChatGPT と Codex の貼付型設定は、別の `settings_apply` として、固定 revision、対象、executor、独立確認、承認、readback を扱う。リポジトリへ反映しただけでは、設定へ貼付済みだと主張しない。
+3. **人間への報告**: 人間向けの最終報告は原則、完了（結果・証拠・残件）、意思決定（目的または方針の変更、あるいは「オーナーへ確認する操作（正本）」に当たる確認）、停止（AIでは解消できない阻害）の3種類に限る。短い途中経過は、処理を止める理由にも、追加指示を求める理由にもしない。実装AI、技術PM、独立レビュアーの境界、既存の構造化報告、最終行 verdict は維持する。
+4. **承認窓口**: 確認が必要な操作の質問は原則、人間の回答を直接観測して記録できる ChatGPT 窓口に集約する。同じ確認を別の窓口で重ねて答えさせない。Codex は対象を固定した proposal と、非人間ゲートの証拠を GitHub に記録し、原則として自身の対話で人間の回答を先に求めない。記録者は、対象を固定した質問への回答を直接観測する。正本で許された人間本人の記録と Claude Code の例外記録経路は維持する。承認済みの同一 subject、scope、proposal を、新たに人間へ追認させない。別 scope、別 subject、別 HEAD、proposal の変更は、現行の承認契約に従い、古い承認を流用しない。
+5. **セッション開始と貼付設定**: セッション開始時と引継ぎ時は、対象リポジトリの現行正本と GitHub 上の状態を取得してから進む。ChatGPT と Codex の貼付型設定は、別の `settings_apply` として、固定 revision、対象、executor、独立確認を扱う。確認が必要かは「オーナーへ確認する操作（正本）」に従う。リポジトリへ反映しただけでは、設定へ貼付済みだと主張しない。
 
 ### 停止点の例
 
-- **例A（通常リスク）**: 正式 route のあと、必要な独立レビュー、CI、G1〜G6がすべて成立しているときは、認可済みの実行者が merge と main の読み戻しまで行う。人間に「mergeしてよいか」を追加で聞かない。1つでも欠けているときは、既存の自動マージ条件に従い、G1由来は発効点の承認へ、技術ゲートの不成立は再ルートまたは `blocked` とし、merge しない。
-- **例B（高リスクの merge）**: 非人間ゲートが成立したあと、ChatGPT が固定 proposal への `approve` を直接観測し、`HUMAN_APPROVAL_RECORD: v2` を記録し、readback と一致検証を行う。認可済みの実行者は、自分でも照合し、一致しているときだけ merge する。別の承認は求めない。`implementation_start` の承認は使わない。record がない、readback が一致しない、HEAD または proposal が変わったときは merge しない。
+- **例A（通常リスク）**: 正式 route のあと、必要な独立レビュー、CI、G1〜G6がすべて成立しているときは、認可済みの実行者が merge と main の読み戻しまで行う。人間に「mergeしてよいか」を追加で聞かない。1つでも欠けているときは、既存の自動マージ条件に従い、G1由来は「高リスクのmerge条件」へ、技術ゲートの不成立は再ルートまたは `blocked` とし、merge しない。
+- **例B（高リスクの merge）**: 固定HEADで「高リスクのmerge条件」がすべて成立し、「オーナーへ確認する操作（正本）」に当たらないときは、認可済みの実行者が merge と main の読み戻しまで行う。当たるときは、同節の確認と、有効な承認recordの readback・一致検証のあとだけ merge する。条件が1つでも欠けているときは、欠けた条件を確認で代えず、再ルートまたは `blocked` とし、merge しない。
 - **例C（起動できない、または書けない）**: 別AIを直接起動できないが、自分は GitHub へ書けるときは、GitHub に引継ぎを記録し、既に実行できた処理と、残る最小の起動依頼だけを示す。自分も書けないときは、書けるAIへ引継ぎ1件を渡す。書けるAIも到達できないときは、人間へ転記を依頼せず、`blocked` と、書込経路を戻す最小の操作だけを示す。技術ゲートの不成立や証拠不明は、人間へ渡さず PM の再ルートまたは `blocked` とする。対象物、操作、権限段階を特定しない包括指示は、新しい割当、権限、承認とは解釈しない。
 
 ### 進めてはならない例
 
-- **否定例（未承認の高リスク操作）**: 高リスクの merge、`settings_apply`、`execution` を、当該 scope の有効な承認 record なしに実行しない。
-- **否定例（未成立のゲート）**: 独立レビュー、CI、技術ゲート、v2 record の readback が未成立のまま、連続進行を理由に次の発効へ進まない。
+- **否定例（確認が必要な操作）**: 「オーナーへ確認する操作（正本）」に当たる merge、`settings_apply`、`execution` を、当該 scope の有効な承認 record なしに実行しない。
+- **否定例（未成立のゲート）**: 独立レビュー、CI、技術ゲートが未成立のまま、連続進行を理由に merge や確認が必要な操作へ進まない。確認が必要な操作では、v2 record の readback が未成立のまま実行しない。
 - **否定例（新規割当なし）**: 正式な割当がない作業を、前後の会話や「後は頼みます」から実装、レビュー代行、merge と読まない。
 - **否定例（別AIを起動できない）**: 別AIを起動できないことを、起動できた、またはバックグラウンドで実行中だと書かない。できる処理を終えたあと、最小の引継ぎ1件で止める。
 
@@ -75,11 +75,11 @@ Cursor と Claude Code は、本節を含むルートの `AGENTS.md` を既存�
 
 | 役割 | 担当 | やること | やらないこと |
 |---|---|---|---|
-| 仕様化・起票・オーナー窓口 | ChatGPT | 要件定義、Issue本文作成・起票（書けなければ書けるAIへ引継ぎ、それも不能なら人間へ転記せず `blocked` と書込復旧の最小操作）、高リスク承認recordの作成、結果の説明（非エンジニア向けの説明を含む） | 実装、ルーティング、merge、コード行レビュー、要件充足の無人レビュー |
+| 仕様化・起票・オーナー窓口 | ChatGPT | 要件定義、Issue本文作成・起票（書けなければ書けるAIへ引継ぎ、それも不能なら人間へ転記せず `blocked` と書込復旧の最小操作）、確認が必要な操作の承認recordの作成、結果の説明（非エンジニア向けの説明を含む） | 実装、ルーティング、merge、コード行レビュー、要件充足の無人レビュー |
 | 技術PM | Codex | Issue評価、リスク分類、ルーティング、独立レビュー（受け入れ条件ごとの判定表を技術レビューより先に出す）、次アクション判定 | 実装（原則）、merge、自分の実装の主レビュー |
 | メイン実装 | Cursor | 実装、ファイル雑務、文章生成、PR作成 | 仕様の勝手な拡張、再設計 |
-| フェールセーフ | Claude Code | 全役割の代理（例外時のみ）、対話レーンの指揮、条件付きの追加レビュー（高リスクは必須、それ以外はCodex PMの裁量。通常運用に週次上限は置かない。未発効の移行境界だけ旧上限を暫定適用） | 人間approveのない高リスクmerge、本番deploy判断、通常フローの既定レビュアー、自分が実装した成果物の自己レビュー、必須レビューの省略 |
-| 承認者 | 人間 | 意図の入力（要望→要件）、高リスクの実装開始承認と発効点承認のapprove/deny | 実装AI・レビュアーの指名、計画・優先順位の決定、通常PRの逐一確認 |
+| フェールセーフ | Claude Code | 全役割の代理（例外時のみ）、対話レーンの指揮、条件付きの追加レビュー（高リスクは必須、それ以外はCodex PMの裁量。通常運用に週次上限は置かない。未発効の移行境界だけ旧上限を暫定適用） | 「オーナーへ確認する操作（正本）」に当たる操作の未確認での実行、本番deploy判断、通常フローの既定レビュアー、自分が実装した成果物の自己レビュー、必須レビューの省略 |
+| 承認者 | 人間 | 意図の入力（要望→要件）、「オーナーへ確認する操作（正本）」の approve/deny | 実装AI・レビュアーの指名、計画・優先順位の決定、通常PRの逐一確認、高リスクであることだけを理由とした確認 |
 
 ## エスカレーション基準（固定）
 
@@ -155,17 +155,15 @@ Claude Code追加レビューの参加条件、独立性と監査のための起
 リスク＝不可逆性×影響範囲。**diffの大きさ・ファイル数・削除量はリスクではない。`git revert`で完全に戻せる変更は通常リスク。**
 ただし、その差分が実行されたことで生じる副作用（送信・migration適用・公開・ログ出力等）がある場合は、その副作用が可逆かどうかで判定する（差分の可逆性では代替しない）
 
-高リスク（**発効点**＝merge・設定反映・実行の直前に人間approve/deny必須）は次の**不可逆4カテゴリ、および下記「包括規則」に該当する操作**:
+高リスク（高リスクのmerge条件と追加レビューが必須）は次の**不可逆4カテゴリ、および下記「包括規則」に該当する操作**:
 
 1. **秘匿・個人情報**: secret / token / `.env` / credential の扱い変更、個人情報（PII）のログ出力・外部送信
 2. **課金**: 有料API導入、プラン変更、従量課金リソースの新設・増設（例: MCPサーバーの常時有効化による
    トークン消費増、従量課金クラウドリソースの追加）。有料SaaS連携の新設は対象。既契約サービスの
    無料枠内の利用は対象外
 3. **権限・パイプライン自己変更**: OAuthスコープ、CI/CD定義ファイル、AIエージェント設定ディレクトリ、
-   リポジトリ設定、`AGENTS.md` / `CLAUDE.md` 自体の書き換え（カテゴリ③を含む高リスク案件は
-   `implementation_start` の人間approve後だけ正式routeを確定して実装開始できる。
-   implementation_start承認はmerge/settings_apply/executionを許可しない。
-   独立レビュー、高リスク技術ゲート、発効点承認、Decision Logは別途必須）
+   リポジトリ設定、`AGENTS.md` / `CLAUDE.md` 自体の書き換え（カテゴリ③を含む高リスク案件の手続きは「承認」節。
+   独立レビュー、高リスク技術ゲート、Decision Logは別途必須）
 4. **不可逆データ操作**: 破壊的スキーマ変更、データ削除、保存期間の変更、本番環境のmigration
 
 **包括規則（fail-closed）**: 上記1〜4のいずれにも明示該当しないが、「一度でも実行されたら副作用を完全には戻せない」操作（例: private→public化、force push、外部への不可逆公開、後続AIが真実として参照する正本資産（Decision Log・Vault memory等）への書き込み）は、risk=highとして扱う。該当有無の判定がつかない場合も同様にrisk=highへ倒す。本規則は不可逆4カテゴリと並ぶ、高リスク判定のもう一つの軸であり、カテゴリ数自体は4のまま増やさない。
@@ -179,83 +177,71 @@ PIIを含まないログ変更、ドキュメント・テスト・通常実装�
 
 ## 承認
 
-承認の**源泉**（誰・何が「進めてよい」を表すか）を明確にする。
+### オーナーへ確認する操作（正本）
 
-- **対話運用**: 人間の明示承認が唯一の源泉。
-  **通常リスク**では、「リスク分類（正本）」のhigh-riskに該当しない可逆な準備・実装・テスト・レビュー・PR作成は承認不要で実行し、出力契約で事後報告する。
-  **高リスク**では、実装開始前に `implementation_start` の人間approveが必須。
-  発効点（merge / settings_apply / execution）は別scopeで再度承認する
-  （詳細は下記「高リスク承認状態（正本）」）。
-- **CI/CD自動化を組む場合**: 状態機械（Issue/PRのラベル等）を第2の承認源泉にできる。
+オーナー（人間）の確認が必要なのは、次の3つだけとする。リスク分類がhighであることだけを理由に、確認を求めない。
+
+1. **元に戻せない操作**: 実行すると、副作用を完全には戻せない操作。例: データの削除、本番環境への破壊的なmigration、秘密情報や個人情報の外部送信、private→public化、外部への公開・送信、force push
+2. **課金**: 新しい費用、または費用の増加が発生する操作
+3. **この決まりをゆるめる変更**: 上の1と2の範囲を狭める、確認を省く、人間以外の回答で代える、または本項目を弱める変更。文書の変更であっても、mergeの前に確認する
+
+次は確認しない。高リスクの実装開始、merge、規則・役割文書・Skill・CI定義・設定の変更。ただし、それが上の3つのどれかに当たる場合と、mergeや設定反映をきっかけに1か2の操作が自動で動く場合は、その前に確認する。
+
+後続AIが参照する正本（Decision Log、規則文書など）への書き込みは、risk=highのままとする。文書そのものは訂正の追記とrevertで戻せるが、それを参照した後続の判断は残りうるためである。この残りうる影響だけを理由に確認は求めず、3に当たる場合だけ確認する。
+
+元に戻せるか、課金が発生するかを、AI PMが一次資料で確かめても判定できない場合は、確認が必要な操作として扱う。
+
+確認は操作の直前に1回、非エンジニアに分かる言葉で行う。何が起きるか、戻せない点または費用、推奨と理由を示し、approve/denyで答えられる形にする。技術判断は求めない。記録は `HUMAN_APPROVAL_RECORD: v2` による。
+
+承認のscopeは、起点となる操作で決める。mergeをきっかけに自動で動くなら `merge`、設定反映なら `settings_apply`、直接の実行なら `execution` とする。上の3は `merge` とする。proposalには、実際に起きる操作、その対象、実行する主体を書く。どれかを特定できなければ、起点の操作を行わない。
+
+承認の**源泉**（確認が必要な操作について、誰・何が「進めてよい」を表すか）を明確にする。
+
+- **対話運用**: 確認が必要な操作では、人間の明示した approve / deny が唯一の源泉である。
+  **通常リスク**では、「リスク分類（正本）」のhigh-riskに該当しない可逆な準備・実装・テスト・レビュー・PR作成は確認不要で実行し、出力契約で事後報告する。
+  **高リスク**では、PM評価と正式な割当がそろえば実装を始める。mergeは「高リスクのmerge条件」に従う。
+- **CI/CD自動化を組む場合**: 状態機械（Issue/PRのラベル等）を、通常リスクの自動レーンの第2の源泉にできる。
   「特定ラベルが付いた＝そのフェーズを進めてよい」と定義すれば、通常リスクの自動レーンを回せる。
+  確認が必要な操作を、状態機械で代えない。
 
-対話中にAIが状態を変える場合は対話レーンの承認（人間）に従う。状態機械の承認で代替しない。
+対話中に確認が必要な操作を行う場合は、本節に従う。状態機械のラベルを、その確認の代わりにしない。
 
-### 高リスク承認状態（正本）
+### 高リスクの実装とmerge
 
-高リスク（不可逆4カテゴリ、および包括規則に該当）では、**実装開始承認**（`APPROVAL_SCOPE: implementation_start`）と
-**発効点承認**（`merge` / `settings_apply` / `execution`）を別scopeとして扱う。詳細な補助行・
-`HUMAN_APPROVAL_RECORD: v2`・承認源泉/監査分離・active record判定・fail-closed理由は下記「verdict」節が正本。
+高リスク（不可逆4カテゴリ、および包括規則に該当）の実装は、`PM_VERDICT: approve risk=high` と正式な割当がそろえば始める。補助行、`HUMAN_APPROVAL_RECORD: v2`、承認源泉、active record判定、fail-closed理由は下記「verdict」節が正本。確認が必要かは「オーナーへ確認する操作（正本）」に従い、mergeは「高リスクのmerge条件」に従う。
 
-- **通常リスク**: 変更なし。`PM_VERDICT: approve risk=normal route=cursor` で即route確定。人間の実装開始approveは不要
-- **高リスク・実装開始前**: Codexは `PROPOSED_ROUTE` を提示し、`APPROVAL_STATE: pending` と
-  `gate=human_approval` で人間approve/denyを待つ。承認前のcanonical `PM_VERDICT` に `route` を付けない
-- **高リスク・実装開始approve後**: 有効な `HUMAN_APPROVAL_RECORD` を根拠に `route` を確定する（`gate` は残さない）。
-  route確定は実装開始のみを許可し、merge・settings_apply・executionへ流用しない
-- **高リスク・deny後**: `PM_VERDICT: needs-info risk=high`（`gate` なし・`route` なし）。同一proposalを再承認待ちに戻さず、
-  継続するなら新proposal URLから新しい `pending + gate=human_approval` サイクルを開始する
-- **高リスク・発効点**: 実装・独立レビュー・`HIGH_RISK_TECH_GATE: passed` 完了後、発効点ごとに別scopeで再度
-  `APPROVAL_STATE: pending` + `gate=human_approval` で停止する（`implementation_start` の承認は流用不可）。
-  `scope=merge` では、人間の直接 approve 観測だけでは merge 実行条件を満たさない。canonical proposal に紐づく
-  active `HUMAN_APPROVAL_RECORD: v2` を merge 前に GitHub から readback し、必須field＋復唱確認の完全一致を
-  検証した場合だけ merge を許可する（詳細は下記「高リスク scope=merge の発効条件と readback 必須」）
+- **通常リスク**: `PM_VERDICT: approve risk=normal route=cursor` で即route確定する。
+- **高リスク**: PM評価で `route` を確定する（例: `PM_VERDICT: approve risk=high route=cursor`）。実装開始の確認はしない。
+- **確認が必要な操作**: 操作の直前に、起点に応じた scope で `APPROVAL_STATE: pending` と `gate=human_approval` で停止する。scopeの決め方は「オーナーへ確認する操作（正本）」に従う。
+- **deny後**: `PM_VERDICT: needs-info risk=high`（`gate` なし）。同一proposalを再承認待ちに戻さず、継続するなら新しい proposal から始める。
 
-#### Issue #133 同期Checkpointとbootstrap例外
-
-Issue #133 は #134 の全面運用適用に**必須の同期Checkpoint**（任意の後続ではない）。
-#134 mergeだけで「全AIが新契約へ同期済み」とは扱わない。
-
-- **#133完了前・#133以外の新規高リスク実装開始**: 部分同期中の契約を推測適用せず `blocked`
-  （`stop_reason=approval_contract_sync_pending`）
-- **#133 bootstrap例外**: #133自身は #134 merge後・#133完了前でも本契約
-  （`PROPOSED_ROUTE` → human approve/deny → route確定）を先行適用できる唯一のIssue
-- **全面適用開始条件**: #133がmerge/完了し、同期完了記録がGitHub上で確認できた時点で、
-  #134の新契約を通常の高リスク案件へ全面適用する
-- **旧契約で #133 のrouteを人間approve前に確定する案は採用しない**
-
-どちらの源泉でも、次はAIに許可しない:
+次はAIに許可しない:
 
 - mainへの直接push
-- **発効点の人間approveなし**、または **`scope=merge` で active v2 record の GitHub readback・完全一致検証なし**の
-  高リスク（不可逆4カテゴリ、および包括規則）PRのmerge、および「自動マージ条件」を満たさない通常リスクPRのmerge
-  （技術ゲート不成立はAI PMが再ルーティングまたは `blocked` を記録。不可逆案件の発効点のみ人間approve/deny。
-  高リスク `scope=merge` では人間approve観測後に v2 record 記録→GitHub readback→一致検証→merge の順序を省略しない。
-  通常リスクは従来どおり自動マージ条件成立時にAIがmerge可能）
-- **発効点の人間approveなし**、または **`scope=merge` で v2 readback 未実施・取得不能・不一致**の不可逆操作の実行
-  （カテゴリ③を含む。高リスク案件は `implementation_start` の人間approve後にroute確定し実装を開始し、
-  独立レビュー＋発効点の人間approve＋（`scope=merge` では v2 write/readback/validate）＋Decision Log記録を必須とする）
+- 「高リスクのmerge条件」を満たさない高リスクPRのmerge、および「自動マージ条件」を満たさない通常リスクPRのmerge
+  （通常リスクは、自動マージ条件の成立時にAIがmergeできる）
+- 「オーナーへ確認する操作（正本）」に当たる操作を、有効な承認recordの GitHub からの readback と一致検証なしに実行すること
 
 通常リスクのmergeは、人間、または次の「自動マージ条件」を全て満たした場合にAIが実行できる。
 
 ### 自動マージ条件（正本）
 
 通常リスクPRは、G1〜G6を**全て**満たす場合に限りAIがmergeしてよい。
-1つでも欠けたら、G1由来（不可逆4カテゴリ、または包括規則に該当）は発効点の `gate=human_approval` へ進める
-（人間はapprove/denyのみ。merge実行はapprove後にAI）。
+1つでも欠けたら、G1由来（不可逆4カテゴリ、または包括規則に該当）は、AI PMが risk=high として評価し、「高リスクのmerge条件」へ進める。
 G2等の技術ゲート不成立は人間をレビュアー代替にせず、AI PMが再ルーティングするか `blocked` を記録する。
 本節が役割表・他節の「merge禁止」記述に対する唯一の例外を定義する（高リスクPRには適用されない）。
 
 1. **G1 リスク**: 上記「リスク分類（正本）」の不可逆4カテゴリ、および同節の「包括規則」のいずれにも**非該当**であること。
    不可逆4カテゴリのうち、PR diffから観測できる次の変更は自動マージ対象外
-   （発効点の `gate=human_approval` へ。人間はapprove/denyのみ担当）:
+   （AI PMが risk=high として評価し、「高リスクのmerge条件」へ進める）:
    secret/`.env`/credential（カテゴリ①）、課金設定（カテゴリ②）、CI/CD定義（`.github/workflows/`を含む）、
    `AGENTS.md`/`CLAUDE.md`/`.agents/`/`.claude/`/`.codex/`（カテゴリ③）、スキーマ/migration（カテゴリ④）、
    新規依存パッケージの追加・postinstall等lifecycle scriptの変更・git hooks（`.husky/`等）の変更（実行コードが変わりうるため）。
-   判定対象はリポジトリ管理下のscript/hookに限定する。既存依存の更新において、lifecycle scriptの変更有無が確認できない場合（lockfile形式が対応外等）は、通常リスクへ通さず発効点の `gate=human_approval` へ倒す（fail-closed）。
+   判定対象はリポジトリ管理下のscript/hookに限定する。既存依存の更新において、lifecycle scriptの変更有無が確認できない場合（lockfile形式が対応外等）は、通常リスクへ通さず、AI PMが risk=high として評価し、「高リスクのmerge条件」へ進める（fail-closed）。
    判定対象の具体例として、リポジトリ管理下の `package.json`・lockfile・`.husky/` 等 git hooks ファイルの変更に限定する。
    依存パッケージ内部のlifecycle script中身の精査（サプライチェーン監査）はG1の対象外。
    リポジトリ設定・権限設定など、diffだけでは変更の有無を確認できないものは、
-   該当有無の判定がつかない場合も含め発効点の `gate=human_approval` へ戻す。
+   該当有無の判定がつかない場合も含め、AI PMが risk=high として評価し、「高リスクのmerge条件」へ進める。
    迷ったら1問「実行後の副作用を含めて戻せるか」= Yes であること
 2. **G2 独立レビュー**: 実装AIと**別の**AIによる `REVIEW_VERDICT: approve`（「レビュー独立」表準拠、risk=high注記なし）。
    独立レビュアーが確保できない場合、人間をレビュアー代替にせず、AI PMが再ルーティングするか `blocked` を記録する
@@ -280,20 +266,19 @@ G2等の技術ゲート不成立は人間をレビュアー代替にせず、AI 
   包括表現は、新しい実装割当、独立レビューの代行、self-approve、merge、設定反映または
   実行の許可へ拡張解釈しない
 - AI PMの割当は、指定されたIssue/Checkpoint・担当役割・工程にだけ有効とする。
-  実装割当は独立レビュー担当またはmerge許可ではなく、AI PMの判断は高リスク発効点に必要な
-  人間approveを代替しない
-- 人間の発効点approveは、対象と操作を人間が明示した場合、または対象と操作を明示した
-  closed questionへの直接回答がある場合だけ成立する。人間approveは担当AIの割当を変更せず、
+  実装割当は独立レビュー担当またはmerge許可ではない。AI PMの判断は、「オーナーへ確認する操作（正本）」に必要な確認を代替しない
+- 確認が必要な操作の approve は、対象と操作を人間が明示した場合、または対象と操作を明示した
+  closed questionへの直接回答がある場合だけ成立する。その回答は担当AIの割当を変更せず、
   未成立の独立レビュー・CI・技術ゲートを免除しない
-- 人間へclosed questionを返すのは、非人間ゲートが成立し、残件が特定済みの発効点に対する
+- 人間へclosed questionを返すのは、非人間ゲートが成立し、残件が「オーナーへ確認する操作（正本）」に当たる
   approve/denyだけの場合に限る。route・独立レビュー・CI・技術判断が不明な場合は、
   人間へ許可を求めずAI PMへ再ルートし、候補がなければ `blocked` を記録する
-- 本規定は、通常リスクPRのG1〜G6、高リスクの発効点承認、高リスク `scope=merge` の v2 write/readback/validate 後に
-  AIがmergeする条件を明確化するものであり、通常リスクPRへ新しい人間承認ゲートを追加しない
+- 本規定は、通常リスクPRのG1〜G6、高リスクのmerge条件、確認が必要な操作の承認recordを
+  明確化するものであり、通常リスクPRへ新しい確認を追加しない
 - 是正行動（revert・rollback・修正push）もコード変更であり、同一の割り当てを要する。
   誤りに気づいたら勝手に直さず、問題を整理して選択肢と推奨をAI PMに提示する
 - AIが作成した設計書・提案資料は**意見**であり、その存在は実装許可ではない
-  （採否・優先順位はAI PMが判断し、不可逆操作の発効点のみ人間が承認する）
+  （採否・優先順位はAI PMが判断する。確認は「オーナーへ確認する操作（正本）」に当たる場合だけ行う）
 
 ## 安全ルール（絶対）
 
@@ -301,7 +286,7 @@ G2等の技術ゲート不成立は人間をレビュアー代替にせず、AI 
   読み上げ・出力・commitしない
 - feature branchで作業する。mainへ直接pushしない
 - APIキー課金前提のAI自動化をしない（サブスク認証CLIのself-hosted runner実行は可）
-- 追加課金が発生する構成を人間の承認なしに導入しない
+- 追加課金が発生する構成は、「オーナーへ確認する操作（正本）」の課金に当たる。確認の前に導入しない
 
 ## 実装ルール
 
@@ -320,14 +305,14 @@ G2等の技術ゲート不成立は人間をレビュアー代替にせず、AI 
 - 既存 OPEN 同期 PR が 1 件以上ある場合、新しい同期 PR を作らない
 - 新規作成を停止した場合は、既存 PR の source（head branch）、base、state を確認する
 - 個別処置（close、rebase、base 変更、stack 解消など）は別 Issue へ分離し、Codex が route を確定する
-- 通常の技術判断に新しい人間承認ゲートを追加しない
+- 通常の技術判断に、新しい確認を追加しない
 - 自動 close、自動 rebase、自動 base 変更を行わない
 - 再作成は、既存 OPEN 同期 PR を close または取り下げ、OPEN 件数が 0 になったことを確認した後に限る
 - 再作成時の base も必ず `main` とする
 - 既存 PR を OPEN のまま再作成しない
 - 「新しい同期 PR を先に作り、後で古い PR を整理する」運用を禁止する
 - 例外は原則なし
-- 緊急復旧等の例外は、対象 PR、理由、依存関係、取り消し手順を Decision Log へ記録し、カテゴリ③の発効点で人間 approve を得る
+- 緊急復旧等の例外は、対象 PR、理由、依存関係、取り消し手順を Decision Log へ記録する。確認は「オーナーへ確認する操作（正本）」に当たる場合だけ行う
 - 例外を通常運用へ一般化しない
 - 本節は harness-sync 固有である。通常 PR の base/stack、自動マージ条件 G1〜G6、リスク分類、承認条件を変更しない
 
@@ -335,7 +320,7 @@ G2等の技術ゲート不成立は人間をレビュアー代替にせず、AI 
 
 実装AIは、Issue内で選択可能な実装詳細は通常どおり進めてよい。
 一方、**Issue外の設計変更**が必要と判明した場合は、影響する実装だけを止め、提案へ分離する。
-人間の逐次承認や全作業停止は新設しない。人間approveは高リスク（不可逆4カテゴリ、および包括規則）の**発効点**（merge等）のみ。
+人間の逐次承認や全作業停止は新設しない。確認は「オーナーへ確認する操作（正本）」に当たる場合だけ行う。
 
 #### Issue外の設計変更（実装前に提案へ分離）
 
@@ -467,47 +452,32 @@ REVIEW_VERDICT: {approve|request-changes} [risk=high]
 
 - `PM_VERDICT`: PMがIssue/依頼を評価した最終行。
 - `route`: 作業・レビュー・実装など、**次に処理を担当する主体**（`cursor`・`claude-code`）。
-  通常リスクではAI PMが即確定して付与する（人間の指名は不要）。
-  高リスクでは `implementation_start` の有効approve record確認後のみ確定する（承認前proposalでは付けない）。
+  通常リスクでも高リスクでも、AI PMがPM評価で確定して付与する（人間の指名は不要）。
   **`route=claude-code` は通常実装ルートではなく、Codexが例外委譲を判断した場合のルートである**
-- `gate`: 満たすまで**不可逆操作を実行しない**停止条件。現時点の値は `human_approval` のみ。
-- `human_approval`: **`APPROVAL_STATE: pending` のときだけ**使用できる。そのscopeについて人間approve/deny待ちで
-  停止していることを意味する。`APPROVAL_STATE: approved|denied` と `gate=human_approval` の併記は禁止。
-  高リスク `implementation_start` の承認前proposalでは `gate=human_approval` で実装開始approveを待つ。
-  発効点（`merge` / `settings_apply` / `execution`）でも別scopeで `pending` + `gate=human_approval` を使う。
-- 通常リスクの表記（変更なし）: `PM_VERDICT: approve risk=normal route=cursor`
-- 高リスク・実装開始承認前（例1）:
-  `PROPOSED_ROUTE: cursor` / `APPROVAL_SCOPE: implementation_start` / `APPROVAL_STATE: pending` /
-  `PM_VERDICT: approve risk=high gate=human_approval`（canonical `PM_VERDICT` に `route` を付けない）
-- 高リスク・実装開始approve後（例4）:
-  `APPROVAL_SCOPE: implementation_start` / `APPROVAL_RECORD: <exact URL>` / `APPROVAL_STATE: approved` /
-  `PM_VERDICT: approve risk=high route=cursor`（`gate` を残さない。routeはrecordの `proposed_route` と一致）
-- 高リスク・deny後（例5）:
-  `APPROVAL_SCOPE: implementation_start` / `APPROVAL_RECORD: <exact URL>` / `APPROVAL_STATE: denied` /
-  `PM_VERDICT: needs-info risk=high`（`gate` なし・`route` なし）
-- 高リスク・発効点承認待ち（例7）:
-  `APPROVAL_SCOPE: merge` / `APPROVAL_STATE: pending` / `PM_VERDICT: approve risk=high gate=human_approval`
-  （`implementation_start` の承認は流用不可）
+- `gate`: 満たすまで、確認が必要な操作を実行しない停止条件。現時点の値は `human_approval` のみ。
+- `human_approval`: **`APPROVAL_STATE: pending` のときだけ**使用できる。「オーナーへ確認する操作（正本）」の3つのどれかについて、人間の approve/deny を待って停止していることを意味する。`APPROVAL_STATE: approved|denied` と `gate=human_approval` の併記は禁止。高リスクであることだけを理由に使わない。
+- 通常リスクの表記: `PM_VERDICT: approve risk=normal route=cursor`
+- 高リスクの表記: `PM_VERDICT: approve risk=high route=cursor`
+- 確認待ち（正本の3つのどれか）:
+  `APPROVAL_SCOPE: merge` / `APPROVAL_STATE: pending` /
+  `PM_VERDICT: approve risk=high gate=human_approval`
+  （`settings_apply` と `execution` も、起点の操作に合わせて同じ形を使う）
+- 確認の deny 後:
+  `APPROVAL_SCOPE: merge` / `APPROVAL_RECORD: <exact URL>` / `APPROVAL_STATE: denied` /
+  `PM_VERDICT: needs-info risk=high`（`gate` なし。同一proposalを再承認待ちに戻さず、継続するなら新しい proposal から始める）
 - `route=human`（**deprecated / 互換表記**）: 過去の `risk=high route=human` は「人間作業」ではなく
-  「人間の承認ゲート（現行語義では発効点のapprove/deny）」と読む。今後の推奨は `risk=high gate=human_approval` とする。
-  即時削除しない（既存Issue・過去コメントとの互換のため）。
+  「人間の確認待ち」と読む。新規には使わない。即時削除しない（既存Issue・過去コメントとの互換のため）。
 - `REVIEW_VERDICT`: レビュアーの最終行。merge可能=`approve`、修正必須・保留=`request-changes`。
   高リスク（不可逆4カテゴリ、または包括規則）を新たに検出したら `risk=high` を付ける
 - **担当主体とverdict種別は独立（Actor≠Gate）**: 主体の固有名詞は `Codex` に統一する。`技術PM` は役割名であり、担当主体の別名ではない。`Codex PM` / `Codexレビュー` / `Codex PM判断` / `Codex PM評価` 等の工程・役割表現を、別主体・別個体の名称として解釈しない。過去コメントや互換説明にこれらの表記が残っていても、正本に明示的な担当分離がない限り同一のCodexを指す。同一のCodexが複数の役割（PM評価と技術レビューの双方など）を担う場合、`PM_VERDICT` と `REVIEW_VERDICT` の形式の違いは担当主体の分離を意味しない。体制記述・標準フロー内の工程名の違いも同様である。PR実装後の独立技術レビューと次アクション判定は、同じCodexの同じレビュー工程内で完結する。独立技術レビュー完了後に、新しいHEAD・新しい証拠・新しい指摘がない状態で「最終PM判断」のためだけにCodexを別途再呼び出しする必須工程を作らない。役割ファイル・体制図・標準フローで同じAI名が複数工程に登場する場合、正本（本ファイル・当該roleファイル）に明示的な担当分離の記載がない限り、同一AIによる工程遷移と解釈する。これは主体の責務・gate分離・approval contract の意味を変更しない。
 
 ### 承認補助行（高リスク・正本）
 
-高リスク承認待ちでは、`PM_VERDICT` 直前に次を必須とする。
+「オーナーへ確認する操作（正本）」に当たり、回答を待つときは、`PM_VERDICT` 直前に次を必須とする。
 
 ```
-APPROVAL_SCOPE: {implementation_start|merge|settings_apply|execution}
+APPROVAL_SCOPE: {merge|settings_apply|execution}
 APPROVAL_STATE: {pending|approved|denied}
-```
-
-`APPROVAL_SCOPE: implementation_start` の承認前proposalでは **必ず** 次を置く。
-
-```
-PROPOSED_ROUTE: {cursor|claude-code}
 ```
 
 `APPROVAL_SCOPE: execution|settings_apply` の承認前proposalでは **必ず** 次を置く。
@@ -516,7 +486,7 @@ PROPOSED_ROUTE: {cursor|claude-code}
 PROPOSED_EXECUTOR: {cursor|claude-code|codex|human_local_operator}
 ```
 
-route と独立。`PROPOSED_EXECUTOR` / `executor` は `APPROVAL_SCOPE: execution|settings_apply` のときだけ使用する。`implementation_start`・`merge` では使用しない。
+route と独立。`PROPOSED_EXECUTOR` / `executor` は `APPROVAL_SCOPE: execution|settings_apply` のときだけ使用する。`merge` では使用しない。
 
 候補: `cursor`|`claude-code`|`codex`|`human_local_operator`
 
@@ -531,14 +501,14 @@ route と独立。`PROPOSED_EXECUTOR` / `executor` は `APPROVAL_SCOPE: executio
    (b) 人間による逆提案
 3. 秘匿情報アクセス・実ホスト実行を伴う操作（不可逆カテゴリ①③に該当する被害半径拡大を伴うもの）では、`executor=human_local_operator` を必須固定とする。これはルール1・2より優先し、AIを提案候補に含めない。
 
-`proposed_route`との関係: `executor`は`route`と独立した別軸のfieldであり、`scope=execution|settings_apply` のrecordは既存規則どおり `proposed_route=none` を維持したまま、`executor=<値>` を追加で持つ。
+`proposed_route`との関係: `executor`は`route`と独立した別軸のfieldであり、`scope=execution|settings_apply` のrecordは `proposed_route=none` を維持したまま、`executor=<値>` を追加で持つ。
 
-- `PROPOSED_ROUTE` は提案であり、実装割当・route確定ではない
-- `PROPOSED_ROUTE: claude-code` は本ファイルの既存Claude Code例外委譲条件を満たす場合だけ許可
 - `APPROVAL_STATE: approved|denied` を出力する場合は、固定順序
   `APPROVAL_SCOPE` → `APPROVAL_RECORD` → `APPROVAL_STATE` → `PM_VERDICT` とし、
   `APPROVAL_RECORD: <有効なHUMAN_APPROVAL_RECORDのexact URL>` を**必須**とする
 - `APPROVAL_STATE: pending` では `APPROVAL_RECORD` を付けない
+
+過去の記録の互換: 廃止前の `APPROVAL_SCOPE: implementation_start` と `PROPOSED_ROUTE` は、当時の記録を読むためだけに残す。新規の proposal と record には使わない。`merge`、`settings_apply`、`execution` へ流用しない。
 
 #### 承認の源泉とGitHub監査record（正本）
 
@@ -569,7 +539,7 @@ Issue #134 merge後に新規作成する承認recordはv2を使用する。人�
 ```
 HUMAN_APPROVAL_RECORD: v2
 subject=<exact subject>
-scope=implementation_start|merge|settings_apply|execution
+scope=merge|settings_apply|execution
 proposal_url=<承認対象PM proposalのexact URL>
 proposed_route=none|cursor|claude-code
 executor=<確定値>  # scope=execution|settings_apply の場合のみ必須。他scopeでは本fieldを書かない
@@ -579,7 +549,7 @@ recorded_by=ChatGPT|human|claude-code
 supersedes=none|<旧HUMAN_APPROVAL_RECORDのexact URL>
 ```
 
-`executor` fieldは `scope=execution|settings_apply` の場合のみ必須とする。`implementation_start`・`merge` では本fieldを書かない（全scope必須にしない）。
+`executor` fieldは `scope=execution|settings_apply` の場合のみ必須とする。`merge` では本fieldを書かない（全scope必須にしない）。
 
 固定ルール:
 
@@ -602,32 +572,13 @@ supersedes=none|<旧HUMAN_APPROVAL_RECORDのexact URL>
 recordの生成主体が不明、許可されない `recorded_by`、承認源泉が確認できない、またはrecordの真正性に異議が出た場合は
 `approval_record_provenance_unverifiable` としてfail-closedする。
 
-##### v1移行例外
-
-既存v1 recordは新規承認には使用しない。
-
-PR #135の既存implementation_startに使った次のv1 recordだけは、既に確定済みrouteを維持してPR #135を修正継続するための移行例外とする。
-
-`https://github.com/kikujizo/ai-harness/issues/134#issuecomment-5235497751`
-
-- PR #135のimplementation_start再承認は不要
-- merge/settings_apply/executionへ流用不可
-- 新proposalへ流用不可
-- 本Issue改訂後の新規発効点承認はv2を使う
-
 **scope別 `proposed_route` 許容値**:
 
-- `scope=implementation_start` → `proposed_route=cursor|claude-code` **必須**。`proposal_url` の `PROPOSED_ROUTE` と完全一致しなければ無効
 - `scope=merge|settings_apply|execution` → `proposed_route=none` **必須**
 - `scope=execution|settings_apply` → `executor=cursor|claude-code|codex|human_local_operator` **必須**。`proposal_url` の `PROPOSED_EXECUTOR` と完全一致しなければ無効。`PROPOSED_EXECUTOR` の許容値集合とrecordの `executor` 許容値集合は同じ4値とする
 
 **subject固定**:
 
-- `implementation_start`: `subject=issue:#<N>@sha256:<hexdigest先頭12桁>`
-  GitHub REST API `GET /repos/{owner}/{repo}/issues/{number}` が返す `body` フィールドの文字列値を、UTF-8エンコードのバイト列としてそのまま（改行コードの正規化・trim等の前処理を行わない）SHA-256にかけ、hexdigestの先頭12桁を使う。
-  body取得失敗またはhash計算不能時は `approval_record_invalid`。
-  Issue本文変更後は旧subjectと不一致になり `approval_record_mismatch` として扱う。
-  Issueコメント追加ではbodyを変更しないためsubjectは変化しない。
 - `merge`: `subject=pr:#<N>@<40-hex HEAD>`
 - `settings_apply`: 対象設定とrevisionを一意に識別できる値
 - `execution`: exact operation targetを一意に識別できる値
@@ -638,22 +589,21 @@ PR #135の既存implementation_startに使った次のv1 recordだけは、既�
 
 単純な「最新コメント」やtimestampだけでは判定しない。ある `subject + scope + proposal_url` に対する承認recordが**現在有効**である条件:
 
-1. `HUMAN_APPROVAL_RECORD: v2` の必須fieldがすべて存在する（上記v1移行例外を除く）
-2. `approval_source` / `recorded_by` が§5の条件に適合する
+1. `HUMAN_APPROVAL_RECORD: v2` の必須fieldがすべて存在する
+2. `approval_source` / `recorded_by` が「承認の源泉」と `HUMAN_APPROVAL_RECORD: v2` 固定形式の条件に適合する
 3. subject / scope / proposal_url / proposed_route が現在の判断対象と完全一致する
-4. `implementation_start` ではproposal側の `PROPOSED_ROUTE` とrecordの `proposed_route` が完全一致する
-5. `execution|settings_apply` ではproposal側の `PROPOSED_EXECUTOR` とrecordの `executor` が同一の許容値・同一field形式で完全一致する
-6. `supersedes=none`、または `supersedes` が実在して取得可能な旧 `HUMAN_APPROVAL_RECORD` のexact URLを指す
-7. `supersedes` 参照先は参照元recordと同じ subject / scope / proposal_url に属する
-8. `supersedes` は自己参照せず、参照先は参照元より前に作成されたrecordで、鎖に循環がない
-9. 当該recordを `supersedes=<record URL>` で正当に置き換えた、より後の有効recordが存在しない
-10. 同一 `subject + scope + proposal_url` に、互いに正当なsupersedes関係のないactive recordが複数存在しない
-11. proposal URLまたはmerge HEADが変わった場合、旧承認は流用しない
+4. `execution|settings_apply` ではproposal側の `PROPOSED_EXECUTOR` とrecordの `executor` が同一の許容値・同一field形式で完全一致する
+5. `supersedes=none`、または `supersedes` が実在して取得可能な旧 `HUMAN_APPROVAL_RECORD` のexact URLを指す
+6. `supersedes` 参照先は参照元recordと同じ subject / scope / proposal_url に属する
+7. `supersedes` は自己参照せず、参照先は参照元より前に作成されたrecordで、鎖に循環がない
+8. 当該recordを `supersedes=<record URL>` で正当に置き換えた、より後の有効recordが存在しない
+9. 同一 `subject + scope + proposal_url` に、互いに正当なsupersedes関係のないactive recordが複数存在しない
+10. proposal URLまたはmerge HEADが変わった場合、旧承認は流用しない
 
 **supersedes不整合**（`approval_record_invalid` で停止。旧recordを無効化したことにはしない）:
 
 - `supersedes` のURLが存在しない・取得不能
-- 参照先が `HUMAN_APPROVAL_RECORD: v1|v2` ではない
+- 参照先が `HUMAN_APPROVAL_RECORD: v2` ではない
 - subject / scope / proposal_url が参照元と一致しない
 - 自己参照・未来record参照・循環参照
 
@@ -668,44 +618,29 @@ PR #135の既存implementation_startに使った次のv1 recordだけは、既�
 - 承認源泉/`recorded_by`を検証不能、または `recorded_by=codex|cursor` → `approval_record_provenance_unverifiable`
 - 復唱確認が同一コメント内の直前行に存在しない → `approval_record_no_confirmation_shown`
 - 復唱確認の値とrecord本体の該当fieldが不一致 → `approval_record_confirmation_mismatch`
-- record投稿APIの success を readback 完了とみなし merge へ進む → `approval_record_unverified_before_effect`
-- merge 前に GitHub から record を readback できない、または取得不能 → `approval_record_unverified_before_effect`
+- record投稿APIの success を readback 完了とみなし、確認が必要な操作へ進む → `approval_record_unverified_before_effect`
+- 確認が必要な操作の前に GitHub から record を readback できない、または取得不能 → `approval_record_unverified_before_effect`
 
-いずれもroute確定・merge・設定反映・executionへ進まない。訂正・撤回は新規record + 正当な `supersedes` で残す。
+いずれも、確認が必要な操作の merge・設定反映・execution へ進まない。確認が不要な高リスクの merge は「高リスクのmerge条件」に従い、承認recordの欠如だけでは停止しない。訂正・撤回は新規record + 正当な `supersedes` で残す。
 
-#### 高リスク scope=merge の発効条件と readback 必須
+record 記録失敗時に、既存の人間回答を破棄して勝手に再承認を要求することは禁止。既存回答を保持し、記録経路の復旧または PM 判断へ戻す。merge 後に投稿された record や事後 attestation を、当該操作の事前承認として遡及利用しない（`merged_at < approval_record.created_at` または `readback_at >= merged_at` の record は事前ゲートに使わない）。監査用の readback 4field（`readback_evidence_url` / `readback_at` / `head_at_readback` / `field_match`）の定義は `docs/templates.md`「高リスク scope=merge 監査証跡テンプレ」に従う。
 
-高リスク `scope=merge` の merge 実行は、次の順序を**すべて**満たす場合に限り `merge_allowed=true` とする。
-同一AIが record 作成と merge を連続して行う場合も、write → readback → validate → merge を省略しない。
+#### 高リスクのmerge条件（正本）
 
-1. canonical merge proposal が存在し、`APPROVAL_SCOPE: merge` / `APPROVAL_STATE: pending` /
-   `PM_VERDICT: approve risk=high gate=human_approval` である
-2. 人間が対象固定 closed question へ明示 `approve|deny` した（承認の源泉）
-3. 許可された記録主体が、上記 proposal に完全一致する `HUMAN_APPROVAL_RECORD: v2` を**新規 GitHub コメント**として
-   merge より先に記録する（record 投稿APIの success レスポンスを readback の代替にしない）
-4. merge 実行者は、GitHub から当該 record を readback する（投稿API success を代替にしない）
-5. readback 時点で、subject / scope / proposal_url / proposed_route / decision / approval_source / recorded_by /
-   supersedes と必要な復唱確認が、現在の判断対象（固定 HEAD・canonical proposal）へ完全一致する
-   （`field_match=passed`）
-6. `decision=approve` の active record が一意であり、HEAD 不変、proposal 不変である
-7. merge 後に投稿された record や事後 attestation を、当該 merge の事前承認として遡及利用しない
-   （`merged_at < approval_record.created_at` または `readback_at >= merged_at` の record は事前ゲートに使わない）
+高リスクPRは、固定HEADで次をすべて満たす場合にAIがmergeする。1つでも欠ければmergeせず、AI PMが再ルートするか `blocked` を記録する。欠けた条件を、人間への確認で代えない。
 
-**fail-closed（`merge_allowed=false`）**:
+1. 割当: `PM_VERDICT: approve risk=high` で承認されたIssueに紐づき、到達状態がPM評価と一致する。PM評価のあとにIssue本文が変わっていれば、再評価を受ける
+2. レビュー: 主レビューと、高リスクで必須の追加レビューが、どちらも実装AIと別の主体による `REVIEW_VERDICT: approve` である
+3. 技術ゲート: `HIGH_RISK_TECH_GATE: passed` が、実装AI以外の主体により記録されている（CIと、全指摘の処理を含む）
+4. Decision Log: 決定、影響範囲、取り消し手順がPRに含まれる
+5. 確認対象: 「オーナーへ確認する操作（正本）」に当たらないことを、AI PMが判定して記録している。当たる場合は、有効な承認recordがあり、GitHubから読み戻して一致を確かめている
+6. 実行: merge実行者が、直前にPRのHEADと状態、mainとの競合を取り直し、1〜5の根拠URLと固定HEADをPRへ記録する。HEADを指定してsquash mergeし、mainを読み戻して、オーナーへ事後報告する
 
-- 人間 approve 観測のみ（active v2 record なし）→ `approval_record_missing`
-- record 投稿 success だが readback 未実施・取得不能 → `approval_record_unverified_before_effect`
-- 値不一致 / HEAD 変更 / proposal 変更 → `approval_record_mismatch`
-- 複数 active / approve-deny 競合 → `approval_record_ambiguous`
-- record 記録失敗時に、既存の人間回答を破棄して勝手に再承認を要求することは禁止。
-  既存回答を保持し、記録経路の復旧または PM 判断へ戻す
-
-監査用の readback 4field（`readback_evidence_url` / `readback_at` / `head_at_readback` / `field_match`）の定義は
-`docs/templates.md`「高リスク scope=merge 監査証跡テンプレ」を正本とする。
+merge実行者は判定をやり直さず、記録済みのverdictのURLを引用する。verdictの対象（PR番号、HEAD、Issue番号）が現在の対象と一致しなければmergeしない。
 
 #### 高リスク技術ゲートとCI判定（正本）
 
-`merge|settings_apply|execution` の人間承認を求める前に、固定HEADで次を満たす。
+高リスクの merge、または確認が必要な操作の前に、固定HEADで次を満たす。
 
 1. 実装AIと別主体の要件レビューが完了し、未解決 `request-changes` なし
 2. 実装AIと別主体の技術レビューが完了し、未解決P1/P2相当なし
@@ -761,7 +696,7 @@ classic commit statusesは補助信号として取得するが、`statuses=[]` �
    - 承認済みIssueがeventやrefを指定している場合は、指定ごとに、それに合うrunが選んだrunに含まれることを要する。workflowも指定していれば、そのworkflowのrunであることを要する。指定されたrefは、pushではPRのhead branchと、pull_requestでは、branch名なら対象PRのbase branchと、merge refならrunのrefと、それぞれ完全に一致することを要する。branch名は、先頭の `refs/heads/` の有無を区別しない
    - 承認済みIssueがより厳格な選び方を定めていれば、それに従う。選んだattemptが、Issueの禁じる再実行に当たる場合は、選べるrunが無いものとして扱う
 5. **結果**: 選んだrunがすべてcompleted/successである。どの必要checkも、それを実行するworkflowの選んだrunのそれぞれで、選んだattemptに属してsuccessである。片方のeventのrunでの成功を、別のeventのrunの代わりにしない。承認済みIssueが必要checkのeventを限定している場合だけ、そのcheckは限定されたeventのrunで確かめる。必要checkのSHAは、固定HEADと一致する（pull_requestのmerge refで実行された場合も同じ）。runが実行したworkflowの版（blob SHA）は、固定HEADのものと一致する。checkout SHAは、固定HEAD（pull_requestのmerge refで実行された場合は、固定baseと固定HEADのmerge commit）と一致する。run ID/attempt、実行event/ref、runとcheckの結論も記録する
-6. **既存の条件**: 観測された必須classic statusがすべて成功し、高リスク技術ゲートのうちCI以外の条件（レビュー、指摘の処理、Issue固有検証）を満たしている。この技術ゲートの通過後に取得する発効点承認は、ここでは求めない
+6. **既存の条件**: 観測された必須classic statusがすべて成功し、高リスク技術ゲートのうちCI以外の条件（レビュー、指摘の処理、Issue固有検証）を満たしている。この技術ゲートの通過は、確認が必要な操作の確認を含まない
 
 1つでも確認できなければ `passed` にしない。`not-applicable` にもしない。項目1〜3のどれかを確認できないときは、表を使わず `unknown` とする。それ以外の値は、次の表を上から順に見て、最初に当たる行とする。どの値でも `HIGH_RISK_TECH_GATE: blocked` とする。本節は、この表までとする。
 
@@ -789,8 +724,8 @@ CI_STATUS: failed|pending|missing|unknown
 
 **実装AI（Cursor等）は `HIGH_RISK_TECH_GATE: passed` を自己最終確定しない**。技術ゲートの最終判定はCodex等の別主体（実装AI以外）が行う。
 
-merge承認のsubjectは `pr:#<N>@<40-hex HEAD>` 固定。HEAD変更後は旧merge approvalは再利用不可（`approval_reusable=false`）。
-settings_apply / executionも別scopeで同じ規則を適用する。
+確認が必要な操作の subject は「subject固定」に従う。HEADまたは対象が変わった旧承認は再利用しない。
+settings_apply / execution も別 scope で同じ規則を適用する。
 
 #### 追記・上書き規則
 
@@ -811,8 +746,8 @@ ARTIFACT_READINESS: {ready|draft}
 - `SUBJECT_VERDICT`: 評価対象そのものの状態（実装・仕様・設計等）。
 - `ARTIFACT_READINESS`: 評価報告・設計書・引き継ぎ等、**その成果物自体**を次工程へ渡せるか。
   `ready` は必要項目が揃い引き渡し可能という宣言であり、内容の正しさを自己証明するものではない。
-- **`ARTIFACT_READINESS: ready` だけでは、高リスク承認ゲート・独立レビュー・発効点の人間approveを省略できない**
-  （`gate=human_approval` 等の既存ゲートはそのまま適用する）。
+- **`ARTIFACT_READINESS: ready` だけでは、「高リスクのmerge条件」、独立レビュー、確認が必要な操作を省略できない**
+  （`gate=human_approval` は「オーナーへ確認する操作（正本）」で回答を待つときだけ使う）。
 
 補助行の未定義値は確定verdictとして扱わず修正する。補助行が既存 `PM_VERDICT` /
 `REVIEW_VERDICT` と矛盾する場合は、既存verdictを正本として停止し、PMへ差し戻す。
@@ -835,10 +770,10 @@ REVIEW_VERDICT: request-changes
 
 ## 人間への問いかけ
 
-不可逆4カテゴリの発効点など、人間に判断を求めるときは、オープンクエスチョンだけで終えない。
+「オーナーへ確認する操作（正本）」に当たるとき、人間に判断を求める問いは、オープンクエスチョンだけで終えない。
 相談は提案として示し、推奨とその理由を添える。技術復旧・レビュー不足・ルーティング停滞は
 人間にフォールバックせず、AI PMが再ルーティングまたは `blocked` を記録する（承認節・エスカレーション基準参照）。
-是正行動の「問題を整理して選択肢と推奨をAI PMに提示する」と整合する形で、発効点で人間に相談するときは次を守る。
+是正行動の「問題を整理して選択肢と推奨をAI PMに提示する」と整合する形で、確認が必要な操作の直前に人間へ問うときは次を守る。
 
 1. 「どうしますか？」等のオープンクエスチョンだけで閉じない
 2. 相談は提案として示し、推奨を付ける
@@ -849,7 +784,7 @@ REVIEW_VERDICT: request-changes
 例:
 
 - NG: `次はどうしますか？`
-- OK（単一案）: 「PR #42 をこのまま merge してよいか提案します（推奨: 承認。要件レビュー済みで差分は小さいため）。承認 / 否認を選んでください。」
+- OK（単一案）: 「この操作は本番のデータを削除します。削除したデータは戻せません。推奨は deny です（残す必要が説明されていないため）。approve / deny を選んでください。」
 - OK（複数案）: 「次は (A) Issue #50 を先に進める / (B) #51 を先に進める。（推奨: A — 依存関係のため）。A / B を選んでください。」
 
 ## 出力言語
@@ -954,14 +889,14 @@ Issue #50の実測（2026-07）に基づき、GitHub作業で頻用するSkill�
    - 誤発動・重大事故の有無
    - 推奨（core 昇格 / lab 継続 / Archive）
    昇格・継続・停止・Archive の採否は AI PM が確定し、Decision Log に記録する。
-   カテゴリ③に該当する変更（Decision Log 追記・`AGENTS.md` 改定の merge 等）の発効点のみ人間が approve/deny する。
+   確定には、実装AIと別の主体によるレビューの `REVIEW_VERDICT: approve` を要する。AI PM 単独では確定しない。
    core 昇格候補の前提として、次の重大事故が **0件** であること:
    - 重大な誤ルーティング（担当外Skillの発動・本来coreが担うべき処理の lab 乗っ取り）
    - 未承認仕様追加（Issue/受け入れ条件にない要件の勝手な追加）
    - 担当外実装（実装AIが仕様化・merge判断等に踏み込む）
 6. **停止**: 上記いずれかの **重大事故1件** で当該 lab Skill を停止する（AI PM が確定。自動昇格・自動再開しない）
 7. **Archive（削除しない）**: 次のいずれかに該当する場合、削除せず `.agents/skills-archive/<name>/` へ移動する（AI PM が確定。自動Archiveしない）。
-   カテゴリ③に該当する正本変更の発効点では人間 approve/deny を経る。
+   確定には、実装AIと別の主体によるレビューの `REVIEW_VERDICT: approve` を要する。AI PM 単独では確定しない。
    - パイロット開始から **8週間** で使用 **0回**
    - 重大事故後の停止継続
    - 凍結解除の見込みがない

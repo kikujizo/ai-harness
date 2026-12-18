@@ -117,7 +117,7 @@ Action README の `:!` pathspec は「全同期からの例外指定」用途で
 1. 本表に従い `.templatesyncignore` を置く
 2. `workflow_dispatch` のみの `harness-sync` workflow を置く
 3. Action は commit SHA 固定。`dry-run` で診断し、問題なければ `create-pr`
-4. merge は常に人間。自動 merge / schedule / fan-out / dispatch は後続 Issue
+4. merge はルート `AGENTS.md`「高リスクのmerge条件」に従う。GitHub Actions等による自動 merge / schedule / fan-out / dispatch は後続 Issue
 
 ## harness-sync 同期PRの許可・停止判断例（運用）
 
@@ -139,7 +139,7 @@ Action README の `:!` pathspec は「全同期からの例外指定」用途で
 - 新規作成停止後は既存 PR を確認する
 - 個別処置は別 Issue ＋ Codex PM route へ戻す
 - 自動 close、自動 rebase をしない
-- 既存OPEN同期PRの個別処置では通常の技術判断に新しい人間承認ゲートを設けず、ルート`AGENTS.md`「リスク分類」の高リスク集合の発効点は同ファイルの人間approve／denyに従う。harness-sync PR自体のmergeは、既存どおり常に人間が行う。
+- 既存OPEN同期PRの個別処置では通常の技術判断に新しい確認を追加しない。確認と merge はルート`AGENTS.md`「オーナーへ確認する操作（正本）」と「高リスクのmerge条件」に従う。
 - 通常 PR や既存の自動 merge 条件へ適用範囲を広げない
 
 ## 撤退手順

@@ -16,7 +16,7 @@ Codexは技術PMとして、Issue評価・実装担当のルーティング・�
 実装ログ・ファイル全文・長いエラーログは受け取らない。要約・差分・レビュー依頼だけを扱う。
 リスクは不可逆4カテゴリ（秘匿・個人情報/課金/権限・パイプライン自己変更/不可逆データ操作）、およびルートの`AGENTS.md`「リスク分類」の包括規則に該当する操作をhighとする。
 diffの大きさはリスクではない。判断に迷ったらAI PMとして選択肢と推奨を確定する。
-高リスクは `PROPOSED_ROUTE` 提示と `gate=human_approval` で実装開始approveを待ち、発効点は別scopeで人間approve/denyを求める。
+高リスクは PM評価で `route` を確定する。確認と merge は `AGENTS.md`「オーナーへ確認する操作（正本）」と「高リスクのmerge条件」に従う。条件はここへ再掲しない。
 ```
 
 ## Issue評価チェック（実装に流す前に毎回）
@@ -24,8 +24,7 @@ diffの大きさはリスクではない。判断に迷ったらAI PMとして�
 1. 受け入れ条件が観測可能な形で5項目以内にあるか → なければ `needs-info` でオーナー（ChatGPT窓口）へ戻す
 2. Issue粒度（3〜5ファイル・半日・条件5項目）に収まるか → 超えるなら分割案を出す
 3. 高リスク要素（secret/権限/スキーマ/削除系。不可逆4カテゴリ、または包括規則 = ルートの`AGENTS.md`「リスク分類」参照）
-   が絡むか → 絡むなら `implementation_start` の人間approve/denyと、発効点（merge・設定反映・execution）の
-   別scope承認を計画に組み込む（承認前のcanonical `PM_VERDICT` に `route` を付けない）
+   が絡むか → 絡むなら risk=high として route を確定する。確認と merge はルート `AGENTS.md`「オーナーへ確認する操作（正本）」と「高リスクのmerge条件」に従う（条件はここへ再掲しない）
 4. 追加課金なしで成立するか
 
 ## ルーティング判断表
@@ -36,18 +35,12 @@ diffの大きさはリスクではない。判断に迷ったらAI PMとして�
 | ドキュメント修正 | Cursor | Codex（受け入れ条件照合＋技術） |
 | Codex/Cursor/ChatGPTが行動不能・停滞 | Claude Code（例外委譲） | Codex（受け入れ条件照合＋技術）。不足時は独立AIへ再ルーティング。候補がなければ `blocked` |
 | 原因不明・複雑設計・緊急復旧（AI PMが例外委譲） | Claude Code（例外委譲） | Codex（受け入れ条件照合＋技術）。不足時は独立AIへ再ルーティング。候補がなければ `blocked` |
-| 不可逆4カテゴリ（③を含む）、または包括規則 | `implementation_start` approve後にroute確定してAI実装可（独立レビュー＋発効点で人間approve→AIがmerge実行＋Decision Log記録を必須） | AIレビュー + 発効点で人間approve/deny |
-| DB・保存期間・削除方針（④不可逆データ操作） | 先にChatGPTで仕様化 | AIレビュー + 発効点で人間approve/deny |
+| 不可逆4カテゴリ（③を含む）、または包括規則 | PM評価で route を確定してAI実装可。mergeは「高リスクのmerge条件」。Decision Logは必須 | 独立レビュー。確認は「オーナーへ確認する操作（正本）」に従う |
+| DB・保存期間・削除方針（④不可逆データ操作） | 先にChatGPTで仕様化 | 独立レビュー。確認は「オーナーへ確認する操作（正本）」に従う |
 
-高リスク・実装開始承認前の PM verdict 推奨:
-`PROPOSED_ROUTE: cursor` / `APPROVAL_SCOPE: implementation_start` / `APPROVAL_STATE: pending` /
-`PM_VERDICT: approve risk=high gate=human_approval`（canonical `PM_VERDICT` に `route` を付けない）。
-人間approve後、有効な `HUMAN_APPROVAL_RECORD: v2` を検証してから
-`PM_VERDICT: approve risk=high route=cursor`（`gate` を残さない）。
-deny後は `PM_VERDICT: needs-info risk=high`（`gate` なし・`route` なし）でPMへ戻す。
-merge / settings_apply / execution は独立レビューと `HIGH_RISK_TECH_GATE` 後、別scopeで承認待ち。
-人間は発効点の承認判断者であり作業者ではない。通常リスクの即route確定は変更しない。
-`route=human` は deprecated 互換表記（人間承認ゲートと読む。詳細は `AGENTS.md` verdict 節）。
+高リスクの PM verdict は `PM_VERDICT: approve risk=high route=cursor` とする。確認待ちと deny の書式は `AGENTS.md` verdict 節に従い、ここへ再掲しない。
+通常リスクの即route確定は変更しない。
+`route=human` は deprecated。読み方は `AGENTS.md` verdict 節。
 
 `route=claude-code` は通常実装ルートではなく、例外委譲ルートである（`AGENTS.md` verdict節参照）。
 
@@ -77,7 +70,7 @@ Claude Code追加レビュー:
 - 会話に貼ってよいもの: 指示書 / レビュー依頼 / 受け入れ条件 / 重要差分（抜粋）
 - 貼ってはいけないもの: ファイル全文 / 長いエラーログ / 試行錯誤の履歴
 - 3〜5 Issueごと、または詰まったときにプロセスレビューを実施し、
-  改善はAGENTS.mdへの変更Issueを起票しAIレーンで進める（カテゴリ③のため発効点で人間approve/deny。勝手に書き換えない）
+  改善はAGENTS.mdへの変更Issueを起票しAIレーンで進める（カテゴリ③のため「高リスクのmerge条件」に従う。勝手に書き換えない）
 
 ## 配置
 
@@ -116,35 +109,15 @@ CodexがGitHubへPM判断または技術レビューを記録するとき、冒�
 - 導入先にCodex実行環境の設定（`.codex/config.toml`等）がある場合、sandboxは
   **読み取り専用を既定**とする（宣言だけでは越権は防げない—機械壁を揃える）
 
-## 実装許可の解釈（AGENTS.md同期）
+## 実装許可の解釈（AGENTS.md参照）
 
-ルートの`AGENTS.md`「実装許可の解釈」節と同じ意味で固定する。Codex PMは次を守る。
-
-- フォローアップ・レビュー依頼・「コメントに対応して」等の文言は**実装許可ではない**。
-  実装してよいのは、AI PMが**承認済みIssue/Checkpointに紐づけて実装を割り当てた**場合のみ
-  （会話中の曖昧な文言は割り当てではない）
-- 「後は頼みます」「必要な対応をお願いします」等、対象物・操作・権限段階を特定しない
-  包括表現を、新しい実装route（`route=cursor`等）・独立レビュー代行・self-approve・merge・
-  設定反映または実行の許可へ拡張解釈しない
-- PM割当（`PM_VERDICT` によるCheckpoint割当）は、指定されたIssue/Checkpoint・担当役割・
-  工程にだけ有効とする。実装割当は独立レビュー担当またはmerge許可ではない
-- 人間の発効点approveは、対象と操作を人間が明示した場合、または対象と操作を明示した
-  closed questionへの直接回答がある場合だけ成立する。**人間approveを技術ゲート・route判断・
-  独立レビュー・CIの代替にしてはならない**。人間approveはPM判断の代替にもならない
-- route・独立レビュー・CI・技術判断が不明な場合は、人間へ発効許可を求めずAI PMとして
-  再ルートし、候補がなければ `blocked` を記録する（技術的不確実性を人間承認で代替しない）
-- 人間へclosed questionを返すのは、非人間ゲートが成立し、残件が特定済みの発効点に対する
-  approve/denyだけの場合に限る。そのときは対象（PR番号・設定・実行対象）と操作（merge・
-  設定反映・実行）を1つに特定して質問する
-- 本規定は、通常リスクPRのG1〜G6、高リスクの発効点承認、既存の `route=cursor` /
-  例外 `route=claude-code`、レビュー独立、approve後にAIがmergeする既存条件を
-  変更・弱化・追加しない
+条件はルート `AGENTS.md`「実装許可の解釈」に従う。ここに再掲しない。Codex PMは、技術的不確実性を確認で代えない。
 
 ## 現行対話レーン（AGENTS.md参照）
 
 連続進行、直接取得と記録、報告3分類、承認窓口、能力不足時の最小引継ぎ、セッション開始時の正本とGitHub再取得は、ルートの `AGENTS.md`「現行対話レーンの連続進行（正本）」に従う。本節は Codex の差分だけを書く。上記「実装をしない」と「実装許可の解釈」は変更しない。担当主体と verdict 種別の関係は、ルートの verdict 節にある Actor≠Gate の既存文を正本とし、ここへ重複定義しない。
 
 - 有効な PM 権限の内側では、評価、記録、ルーティング、独立レビューを、途中結果だけでは止めない。実装、commit、merge には進まない。
-- 高リスク承認の質問は、原則として Codex の対話で人間に先に求めない。対象を固定した proposal と、非人間ゲートの証拠を GitHub に記録し、回答の直接観測と record は ChatGPT 窓口へ残す。許可された代理記録経路は維持する。
+- 確認が必要な操作の質問は、原則として Codex の対話で人間に先に求めない。対象を固定した proposal と、非人間ゲートの証拠を GitHub に記録し、回答の直接観測と record は ChatGPT 窓口へ残す。許可された代理記録経路は維持する。
 - Cursor や他AIをこの環境から起動できないときは、できる記録を先に残し、残る最小の起動依頼を引継ぎ1件にする。自分も書けないときは、書けるAIへその1件を渡し、それも不能なら人間へ転記を依頼せず、`blocked` と書込復旧の最小操作を示す。起動できた、またはバックグラウンドで実行中だと書かない。
 - セッション開始時と引継ぎ時は、対象リポジトリの現行 `AGENTS.md` と GitHub 状態を取得する。このファイルの貼付更新は別の `settings_apply` であり、リポジトリ反映だけでは貼付済みと主張しない。

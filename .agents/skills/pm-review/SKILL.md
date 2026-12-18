@@ -59,7 +59,7 @@ PM評価コメント（Checkpoint / 実装方針2〜4行 / 受け入れ条件の
 - **修正が必要と判断したら**、AI PMが許可済みrouteを確定する: 通常リスクも高リスクも PM評価で `route` を確定する（通常は `route=cursor`）。
   例外時のみClaude Code（`route=claude-code`）、独立AIへの再ルーティング、または `blocked`。
   `route=codex` は新設しない。
-- **Codex / Cursorは `HUMAN_APPROVAL_RECORD` を作成しない**（ルート`AGENTS.md`承認節参照）
+- **Codex / Cursorは `HUMAN_APPROVAL_RECORD` を作成しない**（ルート`AGENTS.md` verdict節参照）
 
 ## 制約
 

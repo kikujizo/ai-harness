@@ -208,7 +208,7 @@ PIIを含まないログ変更、ドキュメント・テスト・通常実装�
 
 ### 高リスクの実装とmerge
 
-高リスク（不可逆4カテゴリ、および包括規則に該当）の実装は、`PM_VERDICT: approve risk=high` と正式な割当がそろえば始める。補助行、`HUMAN_APPROVAL_RECORD: v2`、承認源泉、active record判定、fail-closed理由は下記「verdict」節が正本。確認が必要かは「オーナーへ確認する操作（正本）」に従い、mergeは「高リスクのmerge条件」に従う。
+高リスク（不可逆4カテゴリ、および包括規則に該当）の実装は、`PM_VERDICT: approve risk=high` と正式な割当がそろえば始める。PM評価のあとにIssue本文が変わっていれば、始める前に再評価を受ける。補助行、`HUMAN_APPROVAL_RECORD: v2`、承認源泉、active record判定、fail-closed理由は下記「verdict」節が正本。確認が必要かは「オーナーへ確認する操作（正本）」に従い、mergeは「高リスクのmerge条件」に従う。
 
 - **通常リスク**: `PM_VERDICT: approve risk=normal route=cursor` で即route確定する。
 - **高リスク**: PM評価で `route` を確定する（例: `PM_VERDICT: approve risk=high route=cursor`）。実装開始の確認はしない。
@@ -220,7 +220,7 @@ PIIを含まないログ変更、ドキュメント・テスト・通常実装�
 - mainへの直接push
 - 「高リスクのmerge条件」を満たさない高リスクPRのmerge、および「自動マージ条件」を満たさない通常リスクPRのmerge
   （通常リスクは、自動マージ条件の成立時にAIがmergeできる）
-- 「オーナーへ確認する操作（正本）」に当たる操作を、有効な承認recordの GitHub からの readback と一致検証なしに実行すること
+- 「オーナーへ確認する操作（正本）」に当たる操作を、「承認recordによる実行条件（正本）」を満たさずに実行すること
 
 通常リスクのmergeは、人間、または次の「自動マージ条件」を全て満たした場合にAIが実行できる。
 
@@ -229,7 +229,7 @@ PIIを含まないログ変更、ドキュメント・テスト・通常実装�
 通常リスクPRは、G1〜G6を**全て**満たす場合に限りAIがmergeしてよい。
 1つでも欠けたら、G1由来（不可逆4カテゴリ、または包括規則に該当）は、AI PMが risk=high として評価し、「高リスクのmerge条件」へ進める。
 G2等の技術ゲート不成立は人間をレビュアー代替にせず、AI PMが再ルーティングするか `blocked` を記録する。
-本節が役割表・他節の「merge禁止」記述に対する唯一の例外を定義する（高リスクPRには適用されない）。
+本節は、通常リスクPRについて、役割表・他節の「merge禁止」記述に対する例外を定義する。高リスクPRには適用せず、「高リスクのmerge条件（正本）」に従う。
 
 1. **G1 リスク**: 上記「リスク分類（正本）」の不可逆4カテゴリ、および同節の「包括規則」のいずれにも**非該当**であること。
    不可逆4カテゴリのうち、PR diffから観測できる次の変更は自動マージ対象外
@@ -256,6 +256,8 @@ G2等の技術ゲート不成立は人間をレビュアー代替にせず、AI 
    再判定をAI PMまたは独立レビュアーへ依頼する。
 
 （導入決定: `docs/decisions.md`「通常リスクPRの自動マージレーン導入」2026-07-17）
+
+### 実装許可の解釈（正本）
 
 実装許可の解釈は次のとおり固定する（曖昧な依頼文言を実装許可と解釈した越権事故の再発防止）:
 
@@ -625,6 +627,17 @@ recordの生成主体が不明、許可されない `recorded_by`、承認源泉
 
 record 記録失敗時に、既存の人間回答を破棄して勝手に再承認を要求することは禁止。既存回答を保持し、記録経路の復旧または PM 判断へ戻す。merge 後に投稿された record や事後 attestation を、当該操作の事前承認として遡及利用しない（`merged_at < approval_record.created_at` または `readback_at >= merged_at` の record は事前ゲートに使わない）。監査用の readback 4field（`readback_evidence_url` / `readback_at` / `head_at_readback` / `field_match`）の定義は `docs/templates.md`「高リスク scope=merge 監査証跡テンプレ」に従う。
 
+#### 承認recordによる実行条件（正本）
+
+「オーナーへ確認する操作（正本）」に当たる操作は、次をすべて満たす場合だけ実行する。1つでも欠ければ実行しない。
+
+1. 現在の subject / scope / proposal_url に対するactive recordが一意で、その `decision` が `approve` である。`deny` のrecordは、有効であっても実行を許可しない
+2. 実行者が、操作の前にGitHubからrecordを読み戻している。投稿APIの成功応答を、読み戻しの代わりにしない
+3. 読み戻した全field（`executor` が必須のscopeでは `executor` を含む）と復唱確認が、現在の対象とproposalに完全一致する（`field_match=passed`）
+4. 実行する主体が、proposalに書かれた主体と合っている。`executor` が必須のscopeでは、recordの `executor` とその規則にも合っている
+
+同じAIがrecordの記録と操作を続けて行う場合も、記録、読み戻し、照合、実行の順を省略しない。
+
 #### 高リスクのmerge条件（正本）
 
 高リスクPRは、固定HEADで次をすべて満たす場合にAIがmergeする。1つでも欠ければmergeせず、AI PMが再ルートするか `blocked` を記録する。欠けた条件を、人間への確認で代えない。
@@ -633,7 +646,7 @@ record 記録失敗時に、既存の人間回答を破棄して勝手に再承�
 2. レビュー: 主レビューと、高リスクで必須の追加レビューが、どちらも実装AIと別の主体による `REVIEW_VERDICT: approve` である
 3. 技術ゲート: `HIGH_RISK_TECH_GATE: passed` が、実装AI以外の主体により記録されている（CIと、全指摘の処理を含む）
 4. Decision Log: 決定、影響範囲、取り消し手順がPRに含まれる
-5. 確認対象: 「オーナーへ確認する操作（正本）」に当たらないことを、AI PMが判定して記録している。当たる場合は、有効な承認recordがあり、GitHubから読み戻して一致を確かめている
+5. 確認対象: 「オーナーへ確認する操作（正本）」に当たらないことを、AI PMが判定して記録している。当たる場合は、「承認recordによる実行条件（正本）」を満たしている
 6. 実行: merge実行者が、直前にPRのHEADと状態、mainとの競合を取り直し、1〜5の根拠URLと固定HEADをPRへ記録する。HEADを指定してsquash mergeし、mainを読み戻して、オーナーへ事後報告する
 
 merge実行者は判定をやり直さず、記録済みのverdictのURLを引用する。verdictの対象（PR番号、HEAD、Issue番号）が現在の対象と一致しなければmergeしない。

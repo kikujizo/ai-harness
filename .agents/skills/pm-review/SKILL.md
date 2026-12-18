@@ -62,16 +62,9 @@ description: GitHub Issueや実装依頼を技術PMとして評価するSkill。
 7. 全期待workflow成功かつ非CI検証完了時のみ `HIGH_RISK_TECH_GATE: passed` と `CI_STATUS: passed|not-applicable` を出力する
 8. **実装AIは `HIGH_RISK_TECH_GATE: passed` を自己最終確定しない**（Codex PMが最終判定）
 
-### 自然push CIを必須とするPRの追加手順
+### 初回workflow導入PRの限定例外
 
-正本はルート `AGENTS.md`「##### 自然push CIを必須とするPRの追加条件」。承認済み適用先Issueが自然pushによるCI成功を必須とするPRにだけ適用し、それ以外のPRは手順1〜8の判定を変えない。
-
-1. 承認済みIssue本文の受け入れ条件から必要checkを読み取る。manifest 独自キーは使わない。未定義または workflow 対応不能なら `CI_STATUS: unknown` で停止する。
-2. base に自動 workflow が1本以上ある: 手順1〜3の期待集合・run照合はそのまま。必要checkの成功を加える。base 由来 run へ承認済み event/ref の新規照合は求めない。
-3. base が0本: Issueが初回 workflow 導入を明示しているときだけ、manifest v1 の `op=add`・base 非存在・固定HEAD存在・Issue path/check 対応を満たす workflow を期待集合へ加える。明示が無ければ `CI_STATUS: unknown` で停止する。
-4. 必要checkを載せる自然push run（初回例外 run を含む）について、正本の証拠項目を記録する。PR番号なし payload だけでは除外しない。
-5. 正本の run選択規則（Issueの厳格規則を優先）で、手順4の証拠を求める workflow ごとに run ID/attempt を1つ決める。全必要checkが、その check を実行する workflow の選んだ attempt と固定HEADに属し、success か確認する。別 attempt や別 run の結果で代用しない。
-6. 手順1と手順3で停止していなければ、正本の対応表と既存規定で該当する値を集め、正本の優先順位（`failed` → `unknown` → `missing` → `pending`）で、PR全体の `CI_STATUS` を1つに確定する。この4値のどれにも当たらなくても、`passed` の条件を満たさなければ `unknown` とする。`not-applicable` は使わない。`passed` 以外は `HIGH_RISK_TECH_GATE: blocked`。
+base上に `.github/workflows/*.yml|yaml` が1本も無く、承認済みIssueが初回workflow導入と自然CI成功の必須をどちらも明示しているPRは、期待集合、run照合、`CI_STATUS` の確定について、手順1・2・3・5・7の代わりに、ルート `AGENTS.md`「初回workflow導入PRの限定例外」の6項目と表を使い、確認した値を記録する。手順4・6・8はそのまま使う。条件と `CI_STATUS` の値の決め方は正本に従い、ここには再掲しない。1つでも確認できなければ `HIGH_RISK_TECH_GATE: blocked` とする。それ以外のPRには使わない。
 
 ## 出力
 

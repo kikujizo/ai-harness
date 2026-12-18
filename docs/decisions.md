@@ -4597,9 +4597,17 @@ Related PRs: #215
 
 ## 決定事項
 
-`AGENTS.md` の「期待workflowの確定」と「`CI_STATUS`」は既存条文を一字も変えず維持する。自然pushによるCI成功を必須とするPRにだけ、「##### 自然push CIを必須とするPRの追加条件」に新条件を集約する。それ以外のPRは、期待集合、run照合、`CI_STATUS` の従来判定を変えない。必要job/checkは承認済みIssue本文の受け入れ条件を出典とする。既存の `CI_STATUS` 語彙、G4、独立レビュー、承認、fail-closedは緩和しない。判定の全文は `AGENTS.md` の追加節が正本、手順要約は `.agents/skills/pm-review/SKILL.md` の「### 自然push CIを必須とするPRの追加手順」とする。
+baseにworkflowが1本も無いリポジトリへ初めてworkflowを導入するPRに限り、承認manifest内の新規workflowを期待集合に含め、`CI_STATUS` を判定できるようにする。条件の正本は `AGENTS.md`「初回workflow導入PRの限定例外」とし、`.agents/skills/pm-review/SKILL.md` は正本を参照する。既存の条文は変えない。それ以外のPRの期待集合と判定、`CI_STATUS` の値、G4、独立レビュー、承認、fail-closedも変えない。
 
-**Status: Accepted が表すもの**は、この設計判断の記録である。実効ルールの発効、導入先での適用、merge承認を意味しない。本Decision Logの追記、または当該PRのmergeだけでは、正本は発効しない。実効ルールのmerge後に、mainのSHAをreadbackして確認する。導入先への適用と同期は別途確認し、対象PRの適用可否は別のPM評価とする。`implementation_start` の承認は、`merge`、`settings_apply`、`execution` へ流用しない。本エントリは `HIGH_RISK_TECH_GATE: passed` を宣言しない。
+**Status: Accepted が表すもの**は、この設計判断の記録である。実効ルールの発効、導入先での適用、merge承認を意味しない。`implementation_start` の承認は、`merge`、`settings_apply`、`execution` へ流用しない。本エントリは `HIGH_RISK_TECH_GATE: passed` を宣言しない。
+
+**発効と適用の確認条件**は次のとおりとする。本Decision Logの追記、または当該PRのmergeだけでは、どれも成立しない。
+
+1. **正本の発効**: 当該PRが `kikujizo/ai-harness` の `main` へmergeされた後、GitHubから取得した `main` のSHAで、`AGENTS.md` とSkillの「初回workflow導入PRの限定例外」が、mergeしたPRの固定HEADと同文であることを確認し、記録した時点で発効する。`kikujizo/ai-harness` 自身への適用も、これで成立する。
+2. **導入先への適用と同期**: 導入先ごとに判定する。正本の発効後、GitHubから取得した導入先の `main` のSHAで、`AGENTS.md` の同節が、発効した正本の `AGENTS.md` の同節と同文であることを確認し、記録した時点で成立する。導入先がpm-review Skillを置いている場合は、そのSkillの同節が、発効した正本のSkillの同節と同文であることも確認する。見出しの階層と番号だけの違いは、同文とみなす。同文でない場合は成立しない。
+3. **記録する項目**: 対象リポジトリ、同節を取り込んだmerge済みPRのURLと固定HEAD（40桁。複数に分かれた場合は最後のPR。初期commitに含まれPRが無い場合は、その旨）、確認した `main` のSHA（40桁）、比べた正本のSHA（40桁。1ではmergeしたPRの固定HEAD、2では発効を確認した正本の `main` のSHA）、確認したファイルと節、確認日時、確認者。記録先は、正本の発効はIssue #212、導入先はそのPR、PRが無い場合は対象のIssueとする。
+4. **確認できない場合**: 未発効または未同期として扱い、限定例外を適用しない。対象PRは `CI_STATUS: unknown` で停止し、`passed` にも `not-applicable` にもしない。
+5. **既存PR**: 1または2の記録より前に作成されたPRへは、PRごとに適用を認めるPM評価が記録されるまで適用せず、4と同じ扱いにする。
 
 ## 背景・課題
 
@@ -4611,11 +4619,18 @@ Issue #212（https://github.com/kikujizo/ai-harness/issues/212）は、baseにwo
 
 ## 採用する方針
 
-通常PRは `AGENTS.md` の既存「期待workflowの確定」「`CI_STATUS`」のみで判定する。自然push CI必須のPRでは、同じ既存条文を維持したうえで追加節のみを重ねる（base 1本以上は従来の期待集合と run 照合に必要check成功を加える。base 0本は初回 workflow 導入の明示がある場合だけ manifest v1 に基づく限定例外）。必要checkのIssue本文出典、自然push run の証拠、run/attempt への check 所属、8事象と既存 `CI_STATUS` 値の一意対応、自然push CI必須PRでの `not-applicable` 不使用は、追加節に従う。却下した代替案の中心は、通常PRへの条件波及、既存節の差し替え、証拠不足の `passed` 化、`CI_STATUS` 値の追加、レビュー・承認の免除である。
+限定例外は、合格の条件を6項目のチェックリストで定め、1つでも確認できなければ停止する方式にする。停止時の値の決め方も、1つに定める。
+
+採用しなかった案は次のとおり。
+
+- 自然CIを必須とするPR全般へ広げる案: baseにworkflowがあるPRの判定にも条件が及び、Issue #212の対象を超える
+- 既存の「期待workflowの確定」と「`CI_STATUS`」を書き換える案: 通常PRの判定が変わる読み方を生む
+- Skillに条件を再掲する案: 正本と食い違う
+- 証拠不足を `passed` または `not-applicable` にする案、`CI_STATUS` の値を増やす案、レビューや承認を免除する案
 
 ## 判断理由
 
-既存の「期待workflowの確定」「`CI_STATUS`」は維持し、自然push CI必須のPRだけに追加節を重ねる形にした。通常PRへの波及を避けつつ、base 0本の初回 workflow 導入は狭い例外、base 1本以上は従来照合に必要checkを加える。必要checkは承認済みIssue本文に寄せ、manifestはpath追加の照合根拠に限定した。自然push runの対応付けと手動実行の除外は、recipe-memo事例の動機に沿いつつ追加節へ集約した。発効・導入先適用・個別PR判定は分離したままとする。
+対象を初回導入だけに絞り、既存の条文を残すことで、通常PRへの影響を避けた。分岐ごとの手順を並べる書き方では、書き漏らした組み合わせが誤った合格につながる。合格の条件だけを列挙すれば、書かれていない状態はすべて停止になる。
 
 ## リスク（不可逆4カテゴリ、および包括規則の該当有無）
 
@@ -4632,8 +4647,8 @@ Issue #212（https://github.com/kikujizo/ai-harness/issues/212）は、baseにwo
 
 ## 影響範囲
 
-- `AGENTS.md`（「期待workflowの確定」「`CI_STATUS`」は既存条文を変更せず、「##### 自然push CIを必須とするPRの追加条件」を挿入）
-- `.agents/skills/pm-review/SKILL.md`（高リスク技術ゲート手順1〜8は変更せず、「### 自然push CIを必須とするPRの追加手順」を挿入）
+- `AGENTS.md`（「`CI_STATUS`」の後に「初回workflow導入PRの限定例外」を追加。既存の条文は変更しない）
+- `.agents/skills/pm-review/SKILL.md`（手順8の後に、正本を参照する同名の節を追加。既存の手順は変更しない）
 - `docs/decisions.md`（本エントリの末尾追記のみ）
 - 変更しない: 既存のDecision本文、workflow、検証スクリプト、役割定義、その他の文書、recipe-memoのコードとPR
 
@@ -4650,7 +4665,7 @@ Issue #212（https://github.com/kikujizo/ai-harness/issues/212）は、baseにwo
 
 次のいずれかが起きた場合は、本記録を黙って改訂せず、別途PM評価へ戻す。
 
-- 例外を、base上に自動trigger workflowが1本以上あるPRへ広げる必要が生じた場合（本記録では広げない）
+- 限定例外を、base上にworkflowが1本以上あるPRへ広げる必要が生じた場合（本記録では広げない）
 - 既存の `CI_STATUS` の値では判定できない事例が出た場合（本記録では値を足さない）
 - 導入先の同期が、維持するとしたG4、独立レビュー、承認、fail-closedと衝突した場合（衝突した側を黙って緩和せず、PMへ戻す）
 - 本scopeが、指定の3ファイル以外へ広がりそうな場合（広げずCodex技術PMへ戻す）
@@ -4662,5 +4677,5 @@ Issue #212（https://github.com/kikujizo/ai-harness/issues/212）は、baseにwo
 - [ ] 必要な独立レビュー。実装者自身は、そのレビューを代行しない
 - [ ] 固定HEADのCIと、実装者以外の別主体による技術ゲート。実装担当は `HIGH_RISK_TECH_GATE: passed` を自己確定しない
 - [ ] 別scopeの発効点承認と、必要なreadback。subjectは対象scopeの現行契約に従う。`implementation_start` の承認はmergeへ流用しない
-- [ ] 実効ルールをmergeしたあと、mainのSHAをreadbackして確認する。本エントリのAccepted、Decision Logの追記、PRのmergeだけでは発効しない
-- [ ] 導入先への適用と同期は、別途確認する。対象PRへ適用するかは、別のPM評価とする（本記録ではrecipe-memoへ適用しない）
+- [ ] merge後に、「発効と適用の確認条件」の1と3に従って正本の発効を確認し、記録する
+- [ ] 導入先ごとに、「発効と適用の確認条件」の2と3に従って適用と同期を確認し、記録する。既存PRへの適用は同5に従う（本記録ではrecipe-memoへ適用しない）

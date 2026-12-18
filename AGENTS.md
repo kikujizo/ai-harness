@@ -711,29 +711,35 @@ classic commit statusesは補助信号として取得するが、`statuses=[]` �
 
 `not-applicable` はCI成功を意味しない。Issueが非CI検証のみで成立することを明示し、その検証がすべて成功した場合だけPMが技術ゲートを通せる。
 
-##### 自然push CIを必須とするPRの追加条件
+##### 初回workflow導入PRの限定例外
 
-本節は、承認済みの適用先Issueが自然pushによるCI成功を必須としているPRにだけ適用する。それ以外のPRについては、期待集合の確定、run照合、`CI_STATUS` の判定を本節より前の規定どおりとし、変えない。
+次の2つを両方満たすPRにだけ適用する。それ以外のPRの判定は、本節より前の規定のまま変えない。
 
-1. **必要checkの定義**: 承認済みIssue本文の受け入れ条件に明示された job/check とする。受け入れ条件の番号は固定しない。manifest v1 に定義のない独自キーからは読み取らない。記載が無い、または対応する workflow を確定できない場合は `CI_STATUS` を `unknown` に確定し、以降の項目へ進まない。
-2. **baseに該当する自動workflowが1本以上ある場合**: base 由来の期待集合と、その run 照合の規則を変えずに用い、全必要checkの成功を `passed` の条件に加える。base 由来 workflow の run に、承認済み event/ref の照合を新たに求めない。
-3. **baseに該当する自動workflowが0本の場合**: 承認済みIssueが初回 workflow 導入を明示しているときに限り、初回 workflow 例外として、承認 manifest 内の新規 workflow を期待集合に含める。明示が無ければ例外を使わず `CI_STATUS` を `unknown` に確定し、以降の項目へ進まない。例外の各 workflow は、Issue本文の対象 path・必要check と承認 manifest v1 の `changes[].op` / `path` が対応し、`op=add`、固定 base に不存在、固定 HEAD に存在することを要する。
-4. **自然push runの証拠**: 必要checkを実行する自然push run、および初回 workflow 例外の run に限り、workflow ID/path、workflow 内容の blob SHA、承認済み event/ref、実行 event/ref、run ID/attempt、必要check、run と check の結論、checkout SHA を記録し、repo、固定 HEAD、PR と対応付ける。PR 作成前の run は、payload に PR 番号が無いことだけを理由に除外せず、上記が一致すれば採用する。この照合に PR 番号は要らない。
-5. **run選択**: 項目4の証拠を求める workflow ごとに、条件に合う最新の有効 run を、run ID と attempt で1つに決める。承認済みIssueがより厳格な選択規則を定めていれば、それを優先する。
-6. **`passed` に追加する条件**: 本節の適用対象PRでは、期待 workflow の対応 run が既存規定どおり success であることに加え、すべての必要checkが、その check を実行する workflow について選んだ run のその attempt と固定 HEAD に属し、success であること。run 全体の成功や、別 attempt・別 run の同名 check の成功で代用しない。
-7. **`not-applicable` は使わない**: 本節の適用対象PRでは `CI_STATUS` に `not-applicable` を付けない。`passed` 以外は既存の規定どおり `HIGH_RISK_TECH_GATE: blocked` とする。
-8. **`CI_STATUS` の確定**: 項目1と項目3で `unknown` に確定したPRには、本項目を適用しない。それ以外では、次の表で該当するすべての事象の値と、base 由来の期待 workflow について既存規定で決まる値を集め、`failed` → `unknown` → `missing` → `pending` の順で最初に当たる値を、PR全体で1つの `CI_STATUS` とする。workflow が複数でも、値を分けない。この4値のどれにも当たらず、項目6を含む `passed` の条件をすべて満たす場合だけ `passed` とし、満たさない場合は `unknown` とする。
+- base SHA上に、`.github/workflows/*.yml|yaml` が1本も無い
+- 承認済みIssueが、初回workflow導入と、自然CI（pushやpull_requestで自動的に起動するrun）の成功が必須であることを、どちらも明示している
 
-| 事象 | `CI_STATUS` |
-|---|---|
-| 必要な自然push runが未起動 | `missing` |
-| 実行中・待機中 | `pending` |
-| run または必要checkの失敗 | `failed` |
-| 取得不能 | `unknown` |
-| 必要checkの skip | `failed` |
-| SHA または manifest の不一致 | `unknown` |
-| 選んだ run に必要checkが存在しない | `missing` |
-| 手動実行（`workflow_dispatch`）しか無い | `missing` |
+`CI_STATUS: passed` にできるのは、次の6項目をすべて確認し、確認した値をPRに記録した場合だけとする。
+
+1. **適用の確認**: `kikujizo/ai-harness` の `docs/decisions.md` にあるIssue #212のDecisionの「発効と適用の確認条件」に従い、正本の発効と、対象リポジトリへの適用が、どちらも成立し、記録されている。対象リポジトリのDecision Logへの転記は要らない。適用の記録より前に作成されたPRでは、本節の適用を認めるPM評価の記録もある
+2. **期待集合**: 承認manifest v1にある新規workflowのうち、承認済みevent/refまたは当該PR操作で自動的に起動するものと、承認済みIssueが必要checkの実行元とするworkflowを、すべて含める。1本以上あり、どのworkflowも、manifestの `changes[]` に `op=add` で載り、固定baseに無く、固定HEADにある。manifestの `base_sha` は固定baseと一致する
+3. **必要check**: 承認済みIssueの受け入れ条件に明示されたjob/checkとし、1件以上あることを要する。checkごとに、実行するworkflowが期待集合の1本に決まる。manifest v1に定義のないキーからは読み取らない
+4. **run**: 期待集合のworkflowごとに、次の規則でrunとattemptを1つ選ぶ
+   - 候補は、PRのbaseリポジトリで起動した自然CIのrunのうち、workflow ID/path、承認済みevent/ref、runのHEAD SHA（固定HEADと同じ）が一致するものとする。pushのrunは、refがPRのhead branchであることを要する。pull_requestのrunは、対象PRのものであることを要する
+   - 手動実行（`workflow_dispatch`）は候補にしない。PR作成前のrunは、payloadにPR番号が無いことだけを理由に除外しない
+   - 候補のうち、作成時刻が最新（同時刻ならrun IDが大きい方）のrunの、最新のattemptを選ぶ。承認済みeventが複数あれば、eventごとに選ぶ。実行中や失敗でも、古いrunやattemptへさかのぼらない
+   - 承認済みIssueがより厳格な選び方を定めていれば、それに従う。選んだattemptが、Issueの禁じる再実行に当たる場合は、選べるrunが無いものとして扱う
+5. **結果**: 選んだrunがすべてcompleted/successで、すべての必要checkが、選んだrunのそのattemptに属してsuccessである。必要checkのSHAは、固定HEADと一致する。runが実行したworkflowの版（blob SHA）は、固定HEADのものと一致する。checkout SHAは、固定HEAD（pull_requestのmerge refで実行された場合は、固定baseと固定HEADのmerge commit）と一致する。run ID/attempt、実行event/ref、runとcheckの結論も記録する
+6. **既存の条件**: 観測された必須classic statusがすべて成功し、高リスク技術ゲートのうちCI以外の条件（レビュー、指摘の処理、Issue固有検証）を満たしている。この技術ゲートの通過後に取得する発効点承認は、ここでは求めない
+
+1つでも確認できなければ `passed` にしない。`not-applicable` にもしない。項目1〜3のどれかを確認できないときは、表を使わず `unknown` とする。それ以外の値は、次の表を上から順に見て、最初に当たる行とする。どの値でも `HIGH_RISK_TECH_GATE: blocked` とする。本節は、この表までとする。
+
+| 順 | 状態 | `CI_STATUS` |
+|---|---|---|
+| 1 | 選んだrun、必要check、必須classic statusのいずれかが、success以外の結論で完了した（失敗、skip、キャンセル、時間切れなど） | `failed` |
+| 2 | 必要な情報を取得できない。SHAまたはmanifestが一致しない。待機中・実行中のため、まだ決まっていない値は含めない | `unknown` |
+| 3 | 選べるrunが無い（未起動、手動実行だけの場合を含む）。完了したrunに必要checkが無い | `missing` |
+| 4 | 選んだrun、必要check、必須classic statusのいずれかが待機中・実行中である | `pending` |
+| 5 | 上のどれにも当たらない | `unknown` |
 
 通過時:
 

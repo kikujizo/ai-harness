@@ -711,6 +711,40 @@ classic commit statusesは補助信号として取得するが、`statuses=[]` �
 
 `not-applicable` はCI成功を意味しない。Issueが非CI検証のみで成立することを明示し、その検証がすべて成功した場合だけPMが技術ゲートを通せる。
 
+##### 初回workflow導入PRの限定例外
+
+次の2つを両方満たすPRにだけ適用する。それ以外のPRの判定は、本節より前の規定のまま変えない。
+
+- base SHA上に、`.github/workflows/*.yml|yaml` が1本も無い
+- 承認済みIssueが、初回workflow導入と、自然CI（pushやpull_requestで自動的に起動するrun）の成功が必須であることを、どちらも明示している
+
+`CI_STATUS: passed` にできるのは、次の6項目をすべて確認し、確認した値をPRに記録した場合だけとする。
+
+1. **適用の確認**: `kikujizo/ai-harness` の `docs/decisions.md` にあるIssue #212のDecisionの「発効と適用の確認条件」に従い、正本の発効と、対象リポジトリへの適用が、どちらも成立し、記録されている。対象リポジトリのDecision Logへの転記は要らない。適用の記録より前に作成されたPRでは、本節の適用を認めるPM評価の記録もある
+2. **期待集合と対象event**: 対象eventは、PRのhead branchへのpushと、対象PRのpull_requestのうち、固定HEADのworkflow定義の絞り込み（branches、paths、typesなど）を当該PRに当てはめて、PRのbaseリポジトリで実際に自動起動するeventとする。`pull_request_target` は、default branchの定義とコードで動き、固定HEADのworkflowを実行しないため含めない。期待集合には、承認manifest v1にある新規workflowのうち対象eventを持つものと、承認済みIssueが必要checkの実行元とするworkflowを、すべて含める。次をすべて満たすことを要する
+   - 1本以上あり、どのworkflowも対象eventを1つ以上持つ
+   - どのworkflowも、manifestの `changes[]` に `op=add` で載り、固定baseに無く、固定HEADにある。manifestの `base_sha` は固定baseと一致する
+   - 承認済みIssueがeventやrefを指定していても、それを理由に対象eventを減らさない。指定との照合は項目4で行う
+3. **必要check**: 承認済みIssueの受け入れ条件に明示されたjob/checkとし、1件以上あることを要する。checkごとに、実行するworkflowが期待集合の1本に決まる。manifest v1に定義のないキーからは読み取らない
+4. **run**: 期待集合のworkflowごと、そのworkflowの対象eventごとに、次の規則でrunとattemptを1つ選ぶ
+   - 候補は、PRのbaseリポジトリで起動した自然CIのrunのうち、workflow ID/path、event/ref、runのHEAD SHA（固定HEADと同じ）が一致するものとする。pushのrunは、refがPRのhead branchであることを要する。pull_requestのrunは、対象PRのものであることを要する
+   - 手動実行（`workflow_dispatch`）は候補にしない。PR作成前のrunは、payloadにPR番号が無いことだけを理由に除外しない
+   - 候補のうち、作成時刻が最新（同時刻ならrun IDが大きい方）のrunの、最新のattemptを選ぶ。実行中や失敗でも、古いrunやattemptへさかのぼらない
+   - 承認済みIssueがeventやrefを指定している場合は、指定ごとに、それに合うrunが選んだrunに含まれることを要する。workflowも指定していれば、そのworkflowのrunであることを要する。指定されたrefは、pushではPRのhead branchと、pull_requestでは、branch名なら対象PRのbase branchと、merge refならrunのrefと、それぞれ完全に一致することを要する。branch名は、先頭の `refs/heads/` の有無を区別しない
+   - 承認済みIssueがより厳格な選び方を定めていれば、それに従う。選んだattemptが、Issueの禁じる再実行に当たる場合は、選べるrunが無いものとして扱う
+5. **結果**: 選んだrunがすべてcompleted/successである。どの必要checkも、それを実行するworkflowの選んだrunのそれぞれで、選んだattemptに属してsuccessである。片方のeventのrunでの成功を、別のeventのrunの代わりにしない。承認済みIssueが必要checkのeventを限定している場合だけ、そのcheckは限定されたeventのrunで確かめる。必要checkのSHAは、固定HEADと一致する（pull_requestのmerge refで実行された場合も同じ）。runが実行したworkflowの版（blob SHA）は、固定HEADのものと一致する。checkout SHAは、固定HEAD（pull_requestのmerge refで実行された場合は、固定baseと固定HEADのmerge commit）と一致する。run ID/attempt、実行event/ref、runとcheckの結論も記録する
+6. **既存の条件**: 観測された必須classic statusがすべて成功し、高リスク技術ゲートのうちCI以外の条件（レビュー、指摘の処理、Issue固有検証）を満たしている。この技術ゲートの通過後に取得する発効点承認は、ここでは求めない
+
+1つでも確認できなければ `passed` にしない。`not-applicable` にもしない。項目1〜3のどれかを確認できないときは、表を使わず `unknown` とする。それ以外の値は、次の表を上から順に見て、最初に当たる行とする。どの値でも `HIGH_RISK_TECH_GATE: blocked` とする。本節は、この表までとする。
+
+| 順 | 状態 | `CI_STATUS` |
+|---|---|---|
+| 1 | 選んだrun、必要check、必須classic statusのいずれかが、success以外の結論で完了した（失敗、skip、キャンセル、時間切れなど） | `failed` |
+| 2 | 必要な情報を取得できない。SHAまたはmanifestが一致しない。待機中・実行中のため、まだ決まっていない値は含めない | `unknown` |
+| 3 | 選べるrunが無い（未起動、手動実行だけ、Issueの指定に合うrunが無い場合を含む）。完了したrunに必要checkが無い | `missing` |
+| 4 | 選んだrun、必要check、必須classic statusのいずれかが待機中・実行中である | `pending` |
+| 5 | 上のどれにも当たらない | `unknown` |
+
 通過時:
 
 ```text

@@ -62,6 +62,10 @@ description: GitHub Issueや実装依頼を技術PMとして評価するSkill。
 7. 全期待workflow成功かつ非CI検証完了時のみ `HIGH_RISK_TECH_GATE: passed` と `CI_STATUS: passed|not-applicable` を出力する
 8. **実装AIは `HIGH_RISK_TECH_GATE: passed` を自己最終確定しない**（Codex PMが最終判定）
 
+### 初回workflow導入PRの限定例外
+
+base上に `.github/workflows/*.yml|yaml` が1本も無く、承認済みIssueが初回workflow導入と自然CI成功の必須をどちらも明示しているPRは、期待集合、run照合、`CI_STATUS` の確定について、手順1・2・3・5・7の代わりに、ルート `AGENTS.md`「初回workflow導入PRの限定例外」の6項目と表を使い、確認した値を記録する。手順4・6・8はそのまま使う。条件と `CI_STATUS` の値の決め方は正本に従い、ここには再掲しない。1つでも確認できなければ `HIGH_RISK_TECH_GATE: blocked` とする。それ以外のPRには使わない。
+
 ## 出力
 
 PM評価コメント（Checkpoint / 実装方針2〜4行 / 受け入れ条件の確認 / リスク / 担当）に続けて、

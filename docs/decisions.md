@@ -4585,3 +4585,97 @@ Issue #185（https://github.com/kikujizo/ai-harness/issues/185）は、その先
 - [ ] 読み戻した上流 main SHA の後に、親 Issue #184 の順序で、上流の実効ルールと必要な役割文書から週次計数を除く別 Checkpoint を評価する（本 PR ではやらない）
 - [ ] その上流 main の readback の後に、下流 `ai-dev-workflow` を同期する別 Checkpoint を評価する（本 PR ではやらない）
 - [ ] 設定反映、タスク登録、AI設定への貼付、実ホスト実行は、別対象と別 scope のままにする（本 PR ではやらない）
+
+---
+
+# Decision: 初回workflow導入に限る期待集合の例外を発効前に記録する（Issue #212）
+
+Date: 2026-12-18
+Status: Accepted
+Related Issues: #212
+Related PRs: #215
+
+## 決定事項
+
+baseにworkflowが1本も無いリポジトリへ初めてworkflowを導入するPRに限り、承認manifest内の新規workflowを期待集合に含め、`CI_STATUS` を判定できるようにする。条件の正本は `AGENTS.md`「初回workflow導入PRの限定例外」とし、`.agents/skills/pm-review/SKILL.md` は正本を参照する。既存の条文は変えない。それ以外のPRの期待集合と判定、`CI_STATUS` の値、G4、独立レビュー、承認、fail-closedも変えない。
+
+**Status: Accepted が表すもの**は、この設計判断の記録である。実効ルールの発効、導入先での適用、merge承認を意味しない。`implementation_start` の承認は、`merge`、`settings_apply`、`execution` へ流用しない。本エントリは `HIGH_RISK_TECH_GATE: passed` を宣言しない。
+
+**発効と適用の確認条件**は次のとおりとする。本Decision Logの追記、または当該PRのmergeだけでは、どれも成立しない。
+
+1. **正本の発効**: 当該PRが `kikujizo/ai-harness` の `main` へmergeされた後、GitHubから取得した `main` のSHAで、`AGENTS.md` とSkillの「初回workflow導入PRの限定例外」が、mergeしたPRの固定HEADと同文であることを確認し、記録した時点で発効する。`kikujizo/ai-harness` 自身への適用も、これで成立する。
+2. **導入先への適用と同期**: 導入先ごとに判定する。正本の発効後、GitHubから取得した導入先の `main` のSHAで、`AGENTS.md` の同節が、発効した正本の `AGENTS.md` の同節と同文であることを確認し、記録した時点で成立する。導入先がpm-review Skillを置いている場合は、そのSkillの同節が、発効した正本のSkillの同節と同文であることも確認する。見出しの階層と番号だけの違いは、同文とみなす。同文でない場合は成立しない。
+3. **記録する項目**: 対象リポジトリ、同節を取り込んだmerge済みPRのURLと固定HEAD（40桁。複数に分かれた場合は最後のPR。初期commitに含まれPRが無い場合は、その旨）、確認した `main` のSHA（40桁）、比べた正本のSHA（40桁。1ではmergeしたPRの固定HEAD、2では発効を確認した正本の `main` のSHA）、確認したファイルと節、確認日時、確認者。記録先は、正本の発効はIssue #212、導入先はそのPR、PRが無い場合は対象のIssueとする。
+4. **確認できない場合**: 未発効または未同期として扱い、限定例外を適用しない。対象PRは `CI_STATUS: unknown` で停止し、`passed` にも `not-applicable` にもしない。
+5. **既存PR**: 1または2の記録より前に作成されたPRへは、PRごとに適用を認めるPM評価が記録されるまで適用せず、4と同じ扱いにする。
+
+## 背景・課題
+
+Issue #212（https://github.com/kikujizo/ai-harness/issues/212）は、baseにworkflowが無く、承認済みIssueが初回workflow導入と自然CI成功を要求する高リスクPRを、既存の `CI_STATUS` のまま判定できる契約を求めている。起票時に参照した正本は https://github.com/kikujizo/ai-harness/blob/1d06d1c61998df2f8d9f5464208ac8c671675e3b/AGENTS.md#L678-L728 である。そこでは期待集合をPRのbase SHAから確定し、base SHA上に当該PR操作へ適用される自動workflowが0本であることを確認できた場合だけ `not-applicable` とする。非CIだけを根拠に、初回workflowの成功へ読み替える経路は無い。
+
+事例は https://github.com/kikujizo/recipe-memo/pull/18 と https://github.com/kikujizo/recipe-memo/issues/17 である。固定事例は base `1055bad47dcbc75761533d5655e201c32f3dee8f`、HEAD `898ac5c271cd69715720dba2f05c84a41c06e5ef` で、baseのworkflowは0本であり、自然pushによるCI成功が要求されていた。PM判定は https://github.com/kikujizo/recipe-memo/pull/18#issuecomment-7774205229 、X3原文は https://github.com/kikujizo/recipe-memo/pull/18#issuecomment-7771472780 、G4記録は https://github.com/kikujizo/recipe-memo/pull/18#issuecomment-7761090001 、事例runは https://github.com/kikujizo/recipe-memo/actions/runs/49254953582 である。この事例は契約の動機である。本エントリのAcceptedによって、recipe-memoへ適用済みにはしない。
+
+`AGENTS.md` と `.agents/skills/pm-review/SKILL.md` の変更は、カテゴリ③に該当する。Decision Logへの書き込みは、後続AIが参照する正本の変更として、包括規則により `risk=high` である。
+
+## 採用する方針
+
+限定例外は、合格の条件を6項目のチェックリストで定め、1つでも確認できなければ停止する方式にする。停止時の値の決め方も、1つに定める。
+
+採用しなかった案は次のとおり。
+
+- 自然CIを必須とするPR全般へ広げる案: baseにworkflowがあるPRの判定にも条件が及び、Issue #212の対象を超える
+- 既存の「期待workflowの確定」と「`CI_STATUS`」を書き換える案: 通常PRの判定が変わる読み方を生む
+- Skillに条件を再掲する案: 正本と食い違う
+- 証拠不足を `passed` または `not-applicable` にする案、`CI_STATUS` の値を増やす案、レビューや承認を免除する案
+
+## 判断理由
+
+対象を初回導入だけに絞り、既存の条文を残すことで、通常PRへの影響を避けた。分岐ごとの手順を並べる書き方では、書き漏らした組み合わせが誤った合格につながる。合格の条件だけを列挙すれば、書かれていない状態はすべて停止になる。
+
+## リスク（不可逆4カテゴリ、および包括規則の該当有無）
+
+本Checkpoint（`AGENTS.md`、`.agents/skills/pm-review/SKILL.md`、`docs/decisions.md`）について:
+
+- ① 秘匿・個人情報: 非該当
+- ② 課金: 非該当。追加費用は導入しない
+- ③ 権限・パイプライン自己変更: 該当。`AGENTS.md` と `.agents/skills/pm-review/SKILL.md` の変更は、正本とAIエージェント設定の変更である
+- ④ 不可逆データ操作: 非該当
+
+**包括規則に該当する。** Decision Logへの書き込みは、後続AIが本エントリを正本として判断に使う。カテゴリ③と包括規則の双方に該当するため、`risk=high` とする。片方だけを見て通常リスクへ下げない。
+
+最大の懸念は、Acceptedまたはmergeを発効と読み、mainのreadback、導入先の確認、独立レビュー、別scopeの承認を欠いたまま後続を進めることである。本エントリは `HIGH_RISK_TECH_GATE: passed` を宣言しない。
+
+## 影響範囲
+
+- `AGENTS.md`（「`CI_STATUS`」の後に「初回workflow導入PRの限定例外」を追加。既存の条文は変更しない）
+- `.agents/skills/pm-review/SKILL.md`（手順8の後に、正本を参照する同名の節を追加。既存の手順は変更しない）
+- `docs/decisions.md`（本エントリの末尾追記のみ）
+- 変更しない: 既存のDecision本文、workflow、検証スクリプト、役割定義、その他の文書、recipe-memoのコードとPR
+
+本記録の追記と、当該PRのmergeだけでは、実効ルールは発効しない。導入先への適用も、既存PRへの適用も、この記録だけでは起きない。
+
+## 取り消し手順
+
+- 記録を含むPRのmerge前に判断を撤回する場合は、PMへ差し戻し、当該PRを発効させない。
+- merge後に記録または条文を取り消す場合は、別の承認済みCheckpointで、当該PRのrevert、または履歴を保持した `Superseded` の記録を行う。正本とDecision Logへの書き込みはカテゴリ③および包括規則に該当するため、その時点のリスク分類、独立レビュー、CI、技術ゲート、必要な人間承認を新規に成立させる。古い承認は流用しない。
+- 文書のrevertは可能である。後続AIが本記録を参照して既に実施した操作の副作用は、記録の訂正やrevertだけでは戻せない場合がある（**不可逆**）。撤回時は、その影響を別途評価する。
+- 本記録の撤回だけでは、未着手の導入先同期は始まらない。同期が既に発効している場合は、別Checkpointで対象を整合して戻す。
+
+## 見直す条件
+
+次のいずれかが起きた場合は、本記録を黙って改訂せず、別途PM評価へ戻す。
+
+- 限定例外を、base上にworkflowが1本以上あるPRへ広げる必要が生じた場合（本記録では広げない）
+- 既存の `CI_STATUS` の値では判定できない事例が出た場合（本記録では値を足さない）
+- 導入先の同期が、維持するとしたG4、独立レビュー、承認、fail-closedと衝突した場合（衝突した側を黙って緩和せず、PMへ戻す）
+- 本scopeが、指定の3ファイル以外へ広がりそうな場合（広げずCodex技術PMへ戻す）
+
+## 次アクション
+
+- [x] Cursor が `AGENTS.md`、`.agents/skills/pm-review/SKILL.md`、`docs/decisions.md` の指定箇所へ、本契約と本エントリを追記する
+- [ ] 固定HEADのレビュー。受け入れ条件の照合を技術レビューより先に行う。実装者は独立レビューを確定しない
+- [ ] 必要な独立レビュー。実装者自身は、そのレビューを代行しない
+- [ ] 固定HEADのCIと、実装者以外の別主体による技術ゲート。実装担当は `HIGH_RISK_TECH_GATE: passed` を自己確定しない
+- [ ] 別scopeの発効点承認と、必要なreadback。subjectは対象scopeの現行契約に従う。`implementation_start` の承認はmergeへ流用しない
+- [ ] merge後に、「発効と適用の確認条件」の1と3に従って正本の発効を確認し、記録する
+- [ ] 導入先ごとに、「発効と適用の確認条件」の2と3に従って適用と同期を確認し、記録する。既存PRへの適用は同5に従う（本記録ではrecipe-memoへ適用しない）

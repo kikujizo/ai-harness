@@ -4597,7 +4597,7 @@ Related PRs: なし
 
 ## 決定事項
 
-baseに当該PRイベント用の自動trigger workflowが0本であり、承認済みIssueが「初回workflow導入」と「自然pushによるCI成功」を明示している場合に限り、承認済みIssueの変更manifestが固定した、PRの固定HEAD上の新規workflowを期待集合へ含める。通常PRの期待集合は、従来どおりbase SHAから確定し、縮めない。既存の `CI_STATUS` の値、G4、独立レビュー、承認、fail-closedは維持する。新しい `CI_STATUS` の値は加えない。判定条文の正本は `AGENTS.md`「期待workflowの確定」と「`CI_STATUS`」であり、`.agents/skills/pm-review/SKILL.md` は同じ条件を短く書く。
+承認済みIssueの自然push CI必須の有無を先に確認し、必要job/checkはIssue本文の受け入れ条件を出典とする。通常PRの期待集合はbase SHAから確定し縮めない。base上に該当workflowが0本かつ自然push CI必須かつ承認済みIssueが初回workflow導入を明示しているときだけ、manifest v1で `op=add` かつ固定baseに存在しないworkflowを限定例外として期待集合へ含める。既存の `CI_STATUS` 語彙、G4、独立レビュー、承認、fail-closedは維持する。判定条件の全文は `AGENTS.md`「期待workflowの確定」と「`CI_STATUS`」が正本であり、`.agents/skills/pm-review/SKILL.md` は同条件の手順要約とする。
 
 **Status: Accepted が表すもの**は、この設計判断の記録である。実効ルールの発効、導入先での適用、merge承認を意味しない。本Decision Logの追記、または当該PRのmergeだけでは、正本は発効しない。実効ルールのmerge後に、mainのSHAをreadbackして確認する。導入先への適用と同期は別途確認し、対象PRの適用可否は別のPM評価とする。`implementation_start` の承認は、`merge`、`settings_apply`、`execution` へ流用しない。本エントリは `HIGH_RISK_TECH_GATE: passed` を宣言しない。
 
@@ -4611,48 +4611,11 @@ Issue #212（https://github.com/kikujizo/ai-harness/issues/212）は、baseにwo
 
 ## 採用する方針
 
-- 通常PRの期待集合は、base SHA上の、当該PR操作に適用される自動trigger workflowから確定する。base上に1本以上あるときは、この既定だけを使い、期待集合を縮めない。
-- 限定例外は、固定base上の当該PRイベント用自動trigger workflowが0本であること、承認済みIssueが「初回workflow導入」と「自然pushによるCI成功」を明示していること、承認manifestがこの例外と必要なworkflow/checkおよび対象workflowを固定していること、をすべて満たすときだけ使う。
-- 例外の対象は、そのmanifestが固定し、PRの固定HEADに存在するworkflowだけである。workflow path、内容を指すblob SHA、固定HEAD、承認済みevent/refを照合できる形で記録する。manifestに例外と必要なworkflow/checkが無いときは、例外を適用しない。
-- 期待集合に採用したworkflowごとに、workflow ID/path、実行eventとref、run IDとattempt、必要job/check、runとcheckの結論、workflow checkout SHAを記録し、固定HEADおよびPRとの対応を照合する。
-- PR作成前の自然push runは、payloadにPR番号がないことだけを理由に除外しない。repo、承認済みref/event、workflow ID/pathとblob SHA、HEAD/checkout SHA、必要checkを照合し、同じPRの固定HEADに対応付けられる場合に限り採用する。
-- 手動実行は、承認された自然pushの証拠にしない。`workflow_dispatch` のrunだけでは、例外の期待workflowを満たさない。
-- 同じ固定HEADに複数runがあるときは、既存の「当該PR状態に対応する最新の有効run」を維持し、run IDとattemptで一意に示す。承認済みIssueのより厳格なrun選択は、この例外で上書きしない。
-- `CI_STATUS` の定義と語彙は変えない。`passed` は、期待workflowの対応runがすべてcompleted/successであり、観測された必須classic statusもsuccessの場合に限る。例外を適用するとき、期待集合を0件のまま `not-applicable` にしない。例外の期待集合、対応run、必要checkを確定できないときは、`unknown` または `missing` 等とし、`HIGH_RISK_TECH_GATE: blocked` とする。証拠不足を `passed` または `not-applicable` に変換しない。
-- 例外の前提を満たさないときは、従来どおりbase由来の規則を使う。base SHA上に当該PR操作へ適用される自動workflowが0本であることだけを確認できた場合の `not-applicable` は、既存定義のままとする。
-- G4、独立レビュー、承認、fail-closedは緩めない。実装担当は `HIGH_RISK_TECH_GATE: passed` を自己確定しない。
-
-**検証可能な判定例**（条文の意味は `AGENTS.md` の当該節が正本）:
-
-- 成立: baseの自動trigger workflowが0本、承認済みIssueが初回workflow導入と自然pushによるCI成功を明記、承認manifestが新規workflowを固定している。固定HEADのそのworkflowを期待集合へ追加する。
-- 成立: PR作成前のpushでも、repo、承認済みref/event、workflow ID/pathとblob SHA、HEAD/checkout SHA、必要checkが一致し、run IDとattemptで一意に追跡できる。その場合に限り、同じPRの固定HEADへ対応付ける。
-- 成立: 必要なrunとcheckがすべて成功し、必須classic statusもsuccessであり、Issue固有検証も成功している。発効と導入先適用の確認後に、既存定義の `passed` の判定対象になる。
-- 不成立: baseに自動trigger workflowが1本以上ある、Issueに初回導入または自然pushによるCI成功の明示が無い、またはmanifestに例外とworkflow/checkが無い。例外を使わず、通常のbase由来の規則を使う。
-- 不成立: PR番号がpayloadに無いこと以外の対応根拠が無い、blob SHAまたはHEADが不一致、run IDまたはattemptが不明、必要checkが不明。そのrunは採用しない。
-- 不成立: run未起動は `missing`、実行中は `pending`、失敗やskipは成功扱いにしない。取得不能や対応不明は `unknown`。SHAまたはmanifestの不一致、必要checkの欠落、必要job/checkの成功未確認は `HIGH_RISK_TECH_GATE: blocked` とする。未許可の手動実行と、`workflow_dispatch` だけのrunは成立の証拠にしない。
-- 不成立: CI不要扱い、`CI_STATUS` の値の追加、例外適用中の `not-applicable` への逃避、G4の免除、実装者による `HIGH_RISK_TECH_GATE: passed` の自己確定。
-- 不成立: 本エントリのAccepted、Decision Logの追記、またはPRのmergeだけで、発効済み、導入先へ適用済み、既存PRへ適用済みとする。
-
-## 採用しない方針 / 却下した代替案
-
-- **baseのworkflowが0本なら、Issueの明示やmanifestが無くても新規workflowを期待集合へ入れる**: メリットは、初回導入のPRをすぐ判定できること。デメリットは、通常PRの `not-applicable` が使えなくなり、承認された範囲を超えて期待集合が広がること。却下理由は、例外を、0本、初回workflow導入の明示、自然pushによるCI成功の明示、manifestの固定が揃った場合に限る契約に反すること。
-- **通常PRのbase由来の期待集合を、新しい例外に合わせて縮める**: メリットは、期待集合の決め方が一つに見えること。デメリットは、base上にworkflowがあるPRの既存判定が変わること。却下理由は、通常PRの既定を維持し、期待集合を縮めない契約に反すること。
-- **PR番号がpayloadに無い自然pushを常に除外する、または対応根拠が無くても採用する**: メリットは、PR作成後のrunだけ、または見えたrunをすぐ使えること。デメリットは、自然pushの成功を落とすか、別のrunを当該PRの証拠にすること。却下理由は、PR番号の有無だけを除外理由にせず、repo、ref、event、workflow、blob SHA、HEAD、必要checkの一致で対応付ける契約に反すること。
-- **`workflow_dispatch` または手動実行だけで、承認された自然pushの成功とする**: メリットは、自然pushが無いときもCI成功に見えること。デメリットは、承認された起動条件と別の実行を成功にすること。却下理由は、手動実行を自然pushの証拠にせず、`workflow_dispatch` だけでは例外の期待workflowを満たさない契約に反すること。
-- **証拠不足を `passed` または `not-applicable` にする、または新しい `CI_STATUS` の値を足す**: メリットは、初回導入を既存の空集合か、新しい成功値で通過できること。デメリットは、未確認を成功または対象外にすること。却下理由は、既存語彙を維持し、確定できないときは `unknown` または `missing` 等で `HIGH_RISK_TECH_GATE: blocked` とする契約に反すること。
-- **G4、独立レビュー、承認、fail-closedを、初回workflow例外では免除する**: メリットは、workflowが無かったリポジトリの通過が速いこと。デメリットは、成功条件とレビューの独立が落ちること。却下理由は、これらの契約を緩めないことに反すること。
-- **本Accepted、Decision Logの追記、またはPRのmergeだけで発効させ、導入先と既存PRへ適用する**: メリットは、事例のPRを同じ判断で進められること。デメリットは、未発効の規則を推測適用すること。却下理由は、実効ルールのmerge後のmain SHAのreadbackと、導入先の別確認、対象PRの別PM評価を分ける契約に反すること。
-- **`implementation_start` の承認を merge へ流用する**: メリットは、承認が一つに見えること。デメリットは、scopeとsubjectが違うこと。却下理由は、実装開始承認を発効点へ流用しない契約に反すること。
-- **本エントリで `HIGH_RISK_TECH_GATE: passed` を宣言する**: メリットは、記録と同時に技術ゲートが済んだように見えること。デメリットは、実装担当が別主体の判定を先取りすること。却下理由は、技術ゲートの最終判定を実装担当が自己確定しない契約に反すること。
-- **既存Decision本文を書き換え、または `Superseded` にする**: メリットは、古いCI判定と新しい例外が同じファイルで矛盾して見えなくなること。デメリットは、過去の判断の意味が後から変わること。却下理由は、既存エントリを編集せず、末尾へ追記する契約に反すること。
+判定の順序（自然push CI必須の確認→base由来の期待集合→限定例外）、必要checkのIssue本文出典、manifest v1の `op=add` と固定base非存在、証拠不足時の fail-closed、および `not-applicable` の条件更新は、いずれも `AGENTS.md` の当該節に従う。却下した代替案の中心は、例外の無制限拡大、base期待集合の縮小、証拠不足の `passed`/`not-applicable` 化、`CI_STATUS` 値の追加、レビュー・承認の免除、DecisionのAcceptedやmergeだけでの発効とみなす読み方である。
 
 ## 判断理由
 
-- 値を増やさず、期待集合へ入れる条件だけを限定した。`passed` の定義は、対応runがすべてcompleted/successであり、観測された必須classic statusもsuccessである、という既存の箇条書きのままにした。
-- 例外の前提を満たさない通常PRでは、base由来の期待集合と、0本を確認できた場合の `not-applicable` を残した。例外を適用するのに期待集合やrunや必要checkを確定できないときは、`not-applicable` へ逃がさない。
-- PR作成前の自然pushは、PR番号がpayloadに無いことだけでは除外しない。採用には、repo、承認済みref/event、workflow、blob SHA、HEAD/checkout SHA、必要checkの一致と、run IDおよびattemptによる一意の特定を必要とした。
-- 事例のrun URLは動機として残し、本記録のAcceptedをrecipe-memoへの適用済みとは読まないようにした。
-- 発効は、実効ルールのmerge後にmainのSHAをreadbackして確認する段まで分けた。導入先の同期と、個々のPRへの適用は、さらに別の確認と別のPM評価にした。
+既存語彙を増やさず、初回workflow導入PRだけを狭い例外で扱えるようにした。必要checkは承認済みIssue本文に寄せ、manifestはpath追加の照合根拠に限定した。自然push runの対応付けと手動実行の除外は、recipe-memo事例の動機に沿いつつ正本へ集約した。発効・導入先適用・個別PR判定は分離したままとする。
 
 ## リスク（不可逆4カテゴリ、および包括規則の該当有無）
 
@@ -4669,8 +4632,8 @@ Issue #212（https://github.com/kikujizo/ai-harness/issues/212）は、baseにwo
 
 ## 影響範囲
 
-- `AGENTS.md`（「期待workflowの確定」への限定例外の追記と、「`CI_STATUS`」への失敗時の扱いの追記。既存の `CI_STATUS` の箇条書きは変えない）
-- `.agents/skills/pm-review/SKILL.md`（固定HEADでの高リスク技術ゲート確認への、同じ条件の短い追記）
+- `AGENTS.md`（「期待workflowの確定」「`CI_STATUS`」の判定順序と例外条件。`not-applicable` の前提に自然push CI非必須を追加）
+- `.agents/skills/pm-review/SKILL.md`（高リスク技術ゲート手順9〜11の同期）
 - `docs/decisions.md`（本エントリの末尾追記のみ）
 - 変更しない: 既存のDecision本文、workflow、検証スクリプト、役割定義、その他の文書、recipe-memoのコードとPR
 

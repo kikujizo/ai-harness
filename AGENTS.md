@@ -687,29 +687,23 @@ PR #135の既存implementation_startに使った次のv1 recordだけは、既�
 
 ##### 期待workflowの確定
 
-PRのbase SHAに存在する `.github/workflows/*.yml|yaml` を読み、当該PR操作に適用される自動trigger
-（例: `pull_request` / `pull_request_target` の opened/synchronize/reopened/edited）を持つworkflowを期待集合とする。
+まず、承認済みの適用先Issueが、自然pushによるCI成功を必須としているかを確認する。必須の場合は、そのIssue本文で必要job/checkが明示された受け入れ条件を特定し、その本文を必要checkの出典とする。受け入れ条件の番号は固定しない。承認済みIssueに必要job/checkの記載がない、または対象workflowとの対応を確定できない場合は、証拠不足として `unknown` または `missing` にし、`HIGH_RISK_TECH_GATE: blocked` とする。
 
-このbase由来の確定は、通常PRの既定である。当該PR操作に適用される自動trigger workflowが、base上に1本以上あるときは、この既定だけを使い、期待集合を縮めない。
+次に、PRのbase SHAに存在する `.github/workflows/*.yml|yaml` を読み、当該PR操作に適用される自動trigger（例: `pull_request` / `pull_request_target` の opened/synchronize/reopened/edited）を持つworkflowを確認する。manual-only `workflow_dispatch` は自動PR技術ゲートの期待集合に入れない。
 
-限定例外は、次をすべて満たすときだけ使う。固定base上の当該PRイベント用自動trigger workflowが0本である。
-承認済みIssueが「初回workflow導入」と「自然pushによるCI成功」を明示している。承認済みIssueの変更manifestが、この例外と必要なworkflow/checkを明記している。
-対象は、そのmanifestが固定し、PRの固定HEADに存在するworkflowだけである。
-workflow path、内容を指すblob SHA、固定HEAD、承認済みevent/refを、照合できる形で記録する。
-manifestにこの例外と必要なworkflow/checkが無いときは、例外を適用しない。
+base上に該当workflowが1本以上ある場合は、base由来の期待集合を使い、通常PRの期待集合を縮めない。自然push CIが必須の場合は、承認済みIssueで特定した必要job/checkも期待条件に含める。
 
-期待集合に採用したworkflowごとに、workflow ID/path、実行eventとref、run IDとattempt、
-必要job/check、runとcheckの結論、workflow checkout SHAを記録し、固定HEADおよびPRとの対応を照合する。
+base上に該当workflowが0本の場合、承認済みIssueが自然push CIを必須とし、かつ初回workflow導入を明示しているときに限り、初回workflow導入の限定例外を適用する。自然push CIが必須で、base上の該当workflowが0本なのに、承認済みIssueに初回workflow導入の明示が無い場合は、例外を適用せず、`unknown` または `missing` として `HIGH_RISK_TECH_GATE: blocked` とする。例外の各workflowについて、承認済みIssue本文の対象path・必要job/checkと、承認manifest v1の `changes[].op/path` が対応していることを確認する。manifestの該当pathは `op=add` であり、固定baseには存在せず、固定HEADにはworkflowとして存在しなければならない。workflowのpath、workflow内容のblob SHA、固定HEAD、承認済みevent/refを照合できる形で記録する。pathまたは必要job/checkの出典・対応関係が欠ける場合は、例外の期待集合を確定せず `unknown` または `missing` とし、`HIGH_RISK_TECH_GATE: blocked` とする。manifest v1に定義のない独自キーから必要job/checkを読み取らない。
 
-PR作成前の自然push runは、payloadにPR番号がないことだけを理由に除外しない。repo、承認済みref/event、
-workflow ID/pathとblob SHA、HEAD/checkout SHA、必要checkを照合し、同じPRの固定HEADに対応付けられる場合に限り採用する。
+期待集合に採用したworkflowごとに、workflow ID/path、workflow内容のblob SHA、承認済みevent/ref、実行event/ref、run IDとattempt、必要job/check、runとcheckの結論、checkout SHAを記録し、固定HEADおよびPRとの対応を照合する。
 
-手動実行は、承認された自然pushの証拠として扱わない。`workflow_dispatch` のrunだけでは、この例外の期待workflowを満たさない。
+PR作成前の自然push runは、payloadにPR番号がないことだけを理由に除外しない。repo、承認済みref/event、workflow ID/pathとblob SHA、HEAD/checkout SHA、必要checkが一致し、同じPRの固定HEADに対応付けられる場合に限り採用する。
 
-同じ固定HEADに複数runがあるときは、本節の「当該PR状態に対応する最新の有効run」を維持する。採用したrunは、run IDとattemptを含めて一意に示す。
-承認済みIssueが、同じ固定HEADについてより厳格なrun選択を既に定めているときは、その規則をこの例外で上書きしない。
+手動実行は、承認された自然pushの証拠として扱わない。`workflow_dispatch` のrunだけでは、初回workflow例外の期待workflowを満たさない。
 
-manual-only `workflow_dispatch` は自動PR技術ゲートの期待集合に入れない。
+同じ固定HEADに複数runがあるときは、当該PR状態に対応する最新の有効runを使い、run IDとattemptで一意に示す。承認済みIssueがより厳格なrun選択を定めている場合は、その規則を優先し、この例外で上書きしない。
+
+自然push CIが必須ではなく、base上に該当する自動workflowが0本の場合は、次節の既存 `not-applicable` 条件を適用する。
 
 各期待workflowについて、PR番号・head branch・fixed HEAD・workflow id/name・eventを照合して対応runを特定する。
 workflowごとに同じ固定HEADへ複数runがある場合は、当該PR状態に対応する最新の有効runを使う。
@@ -724,22 +718,11 @@ classic commit statusesは補助信号として取得するが、`statuses=[]` �
 - `pending`: 期待workflowのいずれかがqueued/in_progress/waiting等
 - `missing`: 期待workflowは存在し当該イベントで走るべきだが、対応runを確認できない
 - `unknown`: workflow定義/run取得/PR対応付けを確認できず判定不能
-- `not-applicable`: base SHA上に当該PR操作へ適用される自動workflowが0本であることを確認できた場合だけ
+- `not-applicable`: base SHA上に当該PR操作へ適用される自動workflowが0本であり、かつ承認済みIssueが自然push CIを必須としていないことを確認できた場合だけ
 
 `failed|pending|missing|unknown` は `HIGH_RISK_TECH_GATE: blocked`。
 
-`not-applicable` はCI成功を意味しない。Issueが非CI検証のみで成立することを明示し、その検証がすべて成功した場合だけPMが技術ゲートを通せる。
-
-初回workflowの限定例外を適用するときも、期待集合を0件のまま `not-applicable` にしない。`passed` の定義は、上の箇条書きから変えない。
-例外の前提を満たさないときは、従来どおりbase由来の規則を使う。
-base SHA上に当該PR操作へ適用される自動workflowが0本であることだけを確認できた場合の `not-applicable` は、既存定義のままとする。
-
-例外の期待集合、対応run、必要checkを確定できないときは、既存語彙の `unknown` または `missing` 等で扱い、`HIGH_RISK_TECH_GATE: blocked` とする。
-証拠不足を `passed` または `not-applicable` に変換しない。runが未起動なら `missing`、実行中なら `pending` とする。失敗やskipは成功扱いにしない。
-必要job/checkの成功を確認できないときは、`passed` にしない。
-
-取得不能や対応不明は `unknown` とする。SHAまたはmanifestの不一致、必要checkの欠落、未許可の手動実行は、成立の証拠にせず `HIGH_RISK_TECH_GATE: blocked` とする。
-この例外は、G4、既存の `CI_STATUS` の値、独立レビュー、承認、fail-closedを緩めない。新しい `CI_STATUS` の値は加えない。
+`not-applicable` はCI成功を意味しない。Issueが非CI検証のみで成立することを明示し、その検証がすべて成功した場合だけPMが技術ゲートを通せる。承認済みIssueが自然push CIを必須としている場合、必要job/checkや対応証拠の不足を `not-applicable` にしない。初回workflow導入の限定例外を適用できない、または例外の期待集合・対応run・必要checkを確定できない場合は、既存語彙の `unknown` または `missing` とし、`HIGH_RISK_TECH_GATE: blocked` とする。
 
 通過時:
 

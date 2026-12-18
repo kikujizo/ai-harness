@@ -715,14 +715,14 @@ classic commit statusesは補助信号として取得するが、`statuses=[]` �
 
 本節は、承認済みの適用先Issueが自然pushによるCI成功を必須としているPRにだけ適用する。それ以外のPRについては、期待集合の確定、run照合、`CI_STATUS` の判定を本節より前の規定どおりとし、変えない。
 
-1. **必要checkの定義**: 承認済みIssue本文の受け入れ条件に明示された job/check とする。受け入れ条件の番号は固定しない。manifest v1 に定義のない独自キーからは読み取らない。記載が無い、または対応する workflow を確定できない場合は `CI_STATUS` を `unknown` とする。
+1. **必要checkの定義**: 承認済みIssue本文の受け入れ条件に明示された job/check とする。受け入れ条件の番号は固定しない。manifest v1 に定義のない独自キーからは読み取らない。記載が無い、または対応する workflow を確定できない場合は `CI_STATUS` を `unknown` に確定し、以降の項目へ進まない。
 2. **baseに該当する自動workflowが1本以上ある場合**: base 由来の期待集合と、その run 照合の規則を変えずに用い、全必要checkの成功を `passed` の条件に加える。base 由来 workflow の run に、承認済み event/ref の照合を新たに求めない。
-3. **baseに該当する自動workflowが0本の場合**: 承認済みIssueが初回 workflow 導入を明示しているときに限り、初回 workflow 例外として、承認 manifest 内の新規 workflow を期待集合に含める。明示が無ければ例外を使わず `CI_STATUS` を `unknown` とする。例外の各 workflow は、Issue本文の対象 path・必要check と承認 manifest v1 の `changes[].op` / `path` が対応し、`op=add`、固定 base に不存在、固定 HEAD に存在することを要する。
+3. **baseに該当する自動workflowが0本の場合**: 承認済みIssueが初回 workflow 導入を明示しているときに限り、初回 workflow 例外として、承認 manifest 内の新規 workflow を期待集合に含める。明示が無ければ例外を使わず `CI_STATUS` を `unknown` に確定し、以降の項目へ進まない。例外の各 workflow は、Issue本文の対象 path・必要check と承認 manifest v1 の `changes[].op` / `path` が対応し、`op=add`、固定 base に不存在、固定 HEAD に存在することを要する。
 4. **自然push runの証拠**: 必要checkを実行する自然push run、および初回 workflow 例外の run に限り、workflow ID/path、workflow 内容の blob SHA、承認済み event/ref、実行 event/ref、run ID/attempt、必要check、run と check の結論、checkout SHA を記録し、repo、固定 HEAD、PR と対応付ける。PR 作成前の run は、payload に PR 番号が無いことだけを理由に除外せず、上記が一致すれば採用する。この照合に PR 番号は要らない。
-5. **run選択**: 条件に合う最新の有効 run を、run ID と attempt で1つに決める。承認済みIssueがより厳格な選択規則を定めていれば、それを優先する。
-6. **`passed` に追加する条件**: 本節の適用対象PRでは、期待 workflow の対応 run が既存規定どおり success であることに加え、すべての必要checkが、選んだ run のその attempt と固定 HEAD に属し、success であること。run 全体の成功や、別 attempt・別 run の同名 check の成功で代用しない。
-7. **`not-applicable` は使わない**: 本節の適用対象PRでは `CI_STATUS` に `not-applicable` を付けない。`passed` 以外は既存の規定どおり `HIGH_RISK_TECH_GATE: blocked` とする。複数の事象が重なる場合も `passed` にはしない。
-8. **事象と `CI_STATUS` の対応**（1事象1値。本節の適用対象PRで、以下に該当する事象があれば、表中の値で `CI_STATUS` を確定する）:
+5. **run選択**: 項目4の証拠を求める workflow ごとに、条件に合う最新の有効 run を、run ID と attempt で1つに決める。承認済みIssueがより厳格な選択規則を定めていれば、それを優先する。
+6. **`passed` に追加する条件**: 本節の適用対象PRでは、期待 workflow の対応 run が既存規定どおり success であることに加え、すべての必要checkが、その check を実行する workflow について選んだ run のその attempt と固定 HEAD に属し、success であること。run 全体の成功や、別 attempt・別 run の同名 check の成功で代用しない。
+7. **`not-applicable` は使わない**: 本節の適用対象PRでは `CI_STATUS` に `not-applicable` を付けない。`passed` 以外は既存の規定どおり `HIGH_RISK_TECH_GATE: blocked` とする。
+8. **`CI_STATUS` の確定**: 項目1と項目3で `unknown` に確定したPRには、本項目を適用しない。それ以外では、次の表で該当するすべての事象の値と、base 由来の期待 workflow について既存規定で決まる値を集め、`failed` → `unknown` → `missing` → `pending` の順で最初に当たる値を、PR全体で1つの `CI_STATUS` とする。workflow が複数でも、値を分けない。この4値のどれにも当たらず、項目6を含む `passed` の条件をすべて満たす場合だけ `passed` とし、満たさない場合は `unknown` とする。
 
 | 事象 | `CI_STATUS` |
 |---|---|

@@ -68,10 +68,10 @@ description: GitHub Issueや実装依頼を技術PMとして評価するSkill。
 
 1. 承認済みIssue本文の受け入れ条件から必要checkを読み取る。manifest 独自キーは使わない。未定義または workflow 対応不能なら `CI_STATUS: unknown` で停止する。
 2. base に自動 workflow が1本以上ある: 手順1〜3の期待集合・run照合はそのまま。必要checkの成功を加える。base 由来 run へ承認済み event/ref の新規照合は求めない。
-3. base が0本: Issueが初回 workflow 導入を明示しているときだけ、manifest v1 の `op=add`・base 非存在・固定HEAD存在・Issue path/check 対応を満たす workflow を期待集合へ加える。明示が無ければ `unknown`。
+3. base が0本: Issueが初回 workflow 導入を明示しているときだけ、manifest v1 の `op=add`・base 非存在・固定HEAD存在・Issue path/check 対応を満たす workflow を期待集合へ加える。明示が無ければ `CI_STATUS: unknown` で停止する。
 4. 必要checkを載せる自然push run（初回例外 run を含む）について、正本の証拠項目を記録する。PR番号なし payload だけでは除外しない。
-5. 正本の run選択規則（Issueの厳格規則を優先）で run ID/attempt を1つ決め、全必要checkがその attempt と固定HEADに属し success か確認する。代用禁止。
-6. 事象ごとに `CI_STATUS` を正本の対応表の1値で確定する。`not-applicable` は使わない。`passed` 以外は `HIGH_RISK_TECH_GATE: blocked`。
+5. 正本の run選択規則（Issueの厳格規則を優先）で、手順4の証拠を求める workflow ごとに run ID/attempt を1つ決める。全必要checkが、その check を実行する workflow の選んだ attempt と固定HEADに属し、success か確認する。別 attempt や別 run の結果で代用しない。
+6. 手順1と手順3で停止していなければ、正本の対応表と既存規定で該当する値を集め、正本の優先順位（`failed` → `unknown` → `missing` → `pending`）で、PR全体の `CI_STATUS` を1つに確定する。この4値のどれにも当たらなくても、`passed` の条件を満たさなければ `unknown` とする。`not-applicable` は使わない。`passed` 以外は `HIGH_RISK_TECH_GATE: blocked`。
 
 ## 出力
 

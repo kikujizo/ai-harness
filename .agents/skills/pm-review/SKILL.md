@@ -61,9 +61,17 @@ description: GitHub Issueや実装依頼を技術PMとして評価するSkill。
 6. `failed|pending|missing|unknown` → `HIGH_RISK_TECH_GATE: blocked`
 7. 全期待workflow成功かつ非CI検証完了時のみ `HIGH_RISK_TECH_GATE: passed` と `CI_STATUS: passed|not-applicable` を出力する
 8. **実装AIは `HIGH_RISK_TECH_GATE: passed` を自己最終確定しない**（Codex PMが最終判定）
-9. まず承認済みの適用先Issueが自然push CIを必須としているかを確認する。必須なら、必要job/checkが明示されたそのIssue本文の受け入れ条件を出典として特定する。受け入れ条件番号は固定しない。次にbase上の該当自動trigger workflow数を確認する。1本以上ならbase由来の期待集合を縮めず、自然push CI必須の場合はIssueで特定した必要job/checkを含める。0本なら、自然push CI必須かつ承認済みIssueが初回workflow導入を明示している場合に限り初回workflow例外を検討する。対象workflow path・必要job/checkとmanifest v1の `changes[].op/path` が対応し、`op=add`、固定baseに不存在、固定HEADに存在することを確認する。path・checkの出典または対応関係が欠ける場合は `unknown` または `missing` として `HIGH_RISK_TECH_GATE: blocked` にする。manifestの独自キーからcheckを読み取らない。
-10. 採用workflowごとにworkflow ID/path、blob SHA、承認済みevent/ref、実行event/ref、run ID/attempt、必要job/check、結論、checkout SHAを記録して固定HEADとPRに対応付ける。PR作成前の自然push runは、PR番号がpayloadにないことだけでは除外しない。repo、ref/event、workflow ID/pathとblob SHA、HEAD/checkout SHA、必要checkが一致し、同じPRの固定HEADに対応付けられる場合に限り採用する。手動実行は自然pushの証拠にしない。`workflow_dispatch` のrunだけでは例外を満たさない。同じ固定HEADの複数runは当該PR状態に対応する最新の有効runを使い、run IDとattemptで一意に示す。より厳格なIssue固有のrun選択は上書きしない。
-11. 自然push CI必須なのに期待workflow、必要check、対応runまたは証拠を確定できない場合は `unknown` または `missing` として `HIGH_RISK_TECH_GATE: blocked` にする。証拠不足を `passed` や `not-applicable` にしない。自然push CIが必須でなく、base上の該当workflowが0本の場合だけ、既存の `not-applicable` 条件を使う。失敗・skipは成功扱いにしない。G4、既存の `CI_STATUS` 値、独立レビュー、承認、fail-closedを変更しない。
+
+### 自然push CIを必須とするPRの追加手順
+
+正本はルート `AGENTS.md`「##### 自然push CIを必須とするPRの追加条件」。承認済み適用先Issueが自然pushによるCI成功を必須とするPRにだけ適用し、それ以外のPRは手順1〜8の判定を変えない。
+
+1. 承認済みIssue本文の受け入れ条件から必要checkを読み取る。manifest 独自キーは使わない。未定義または workflow 対応不能なら `CI_STATUS: unknown` で停止する。
+2. base に自動 workflow が1本以上ある: 手順1〜3の期待集合・run照合はそのまま。必要checkの成功を加える。base 由来 run へ承認済み event/ref の新規照合は求めない。
+3. base が0本: Issueが初回 workflow 導入を明示しているときだけ、manifest v1 の `op=add`・base 非存在・固定HEAD存在・Issue path/check 対応を満たす workflow を期待集合へ加える。明示が無ければ `unknown`。
+4. 必要checkを載せる自然push run（初回例外 run を含む）について、正本の証拠項目を記録する。PR番号なし payload だけでは除外しない。
+5. 正本の run選択規則（Issueの厳格規則を優先）で run ID/attempt を1つ決め、全必要checkがその attempt と固定HEADに属し success か確認する。代用禁止。
+6. 事象ごとに `CI_STATUS` を正本の対応表の1値で確定する。`not-applicable` は使わない。`passed` 以外は `HIGH_RISK_TECH_GATE: blocked`。
 
 ## 出力
 

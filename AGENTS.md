@@ -687,23 +687,10 @@ PR #135の既存implementation_startに使った次のv1 recordだけは、既�
 
 ##### 期待workflowの確定
 
-まず、承認済みの適用先Issueが、自然pushによるCI成功を必須としているかを確認する。必須の場合は、そのIssue本文で必要job/checkが明示された受け入れ条件を特定し、その本文を必要checkの出典とする。受け入れ条件の番号は固定しない。承認済みIssueに必要job/checkの記載がない、または対象workflowとの対応を確定できない場合は、証拠不足として `unknown` または `missing` にし、`HIGH_RISK_TECH_GATE: blocked` とする。
+PRのbase SHAに存在する `.github/workflows/*.yml|yaml` を読み、当該PR操作に適用される自動trigger
+（例: `pull_request` / `pull_request_target` の opened/synchronize/reopened/edited）を持つworkflowを期待集合とする。
 
-次に、PRのbase SHAに存在する `.github/workflows/*.yml|yaml` を読み、当該PR操作に適用される自動trigger（例: `pull_request` / `pull_request_target` の opened/synchronize/reopened/edited）を持つworkflowを確認する。manual-only `workflow_dispatch` は自動PR技術ゲートの期待集合に入れない。
-
-base上に該当workflowが1本以上ある場合は、base由来の期待集合を使い、通常PRの期待集合を縮めない。自然push CIが必須の場合は、承認済みIssueで特定した必要job/checkも期待条件に含める。
-
-base上に該当workflowが0本の場合、承認済みIssueが自然push CIを必須とし、かつ初回workflow導入を明示しているときに限り、初回workflow導入の限定例外を適用する。自然push CIが必須で、base上の該当workflowが0本なのに、承認済みIssueに初回workflow導入の明示が無い場合は、例外を適用せず、`unknown` または `missing` として `HIGH_RISK_TECH_GATE: blocked` とする。例外の各workflowについて、承認済みIssue本文の対象path・必要job/checkと、承認manifest v1の `changes[].op/path` が対応していることを確認する。manifestの該当pathは `op=add` であり、固定baseには存在せず、固定HEADにはworkflowとして存在しなければならない。workflowのpath、workflow内容のblob SHA、固定HEAD、承認済みevent/refを照合できる形で記録する。pathまたは必要job/checkの出典・対応関係が欠ける場合は、例外の期待集合を確定せず `unknown` または `missing` とし、`HIGH_RISK_TECH_GATE: blocked` とする。manifest v1に定義のない独自キーから必要job/checkを読み取らない。
-
-期待集合に採用したworkflowごとに、workflow ID/path、workflow内容のblob SHA、承認済みevent/ref、実行event/ref、run IDとattempt、必要job/check、runとcheckの結論、checkout SHAを記録し、固定HEADおよびPRとの対応を照合する。
-
-PR作成前の自然push runは、payloadにPR番号がないことだけを理由に除外しない。repo、承認済みref/event、workflow ID/pathとblob SHA、HEAD/checkout SHA、必要checkが一致し、同じPRの固定HEADに対応付けられる場合に限り採用する。
-
-手動実行は、承認された自然pushの証拠として扱わない。`workflow_dispatch` のrunだけでは、初回workflow例外の期待workflowを満たさない。
-
-同じ固定HEADに複数runがあるときは、当該PR状態に対応する最新の有効runを使い、run IDとattemptで一意に示す。承認済みIssueがより厳格なrun選択を定めている場合は、その規則を優先し、この例外で上書きしない。
-
-自然push CIが必須ではなく、base上に該当する自動workflowが0本の場合は、次節の既存 `not-applicable` 条件を適用する。
+manual-only `workflow_dispatch` は自動PR技術ゲートの期待集合に入れない。
 
 各期待workflowについて、PR番号・head branch・fixed HEAD・workflow id/name・eventを照合して対応runを特定する。
 workflowごとに同じ固定HEADへ複数runがある場合は、当該PR状態に対応する最新の有効runを使う。
@@ -718,11 +705,35 @@ classic commit statusesは補助信号として取得するが、`statuses=[]` �
 - `pending`: 期待workflowのいずれかがqueued/in_progress/waiting等
 - `missing`: 期待workflowは存在し当該イベントで走るべきだが、対応runを確認できない
 - `unknown`: workflow定義/run取得/PR対応付けを確認できず判定不能
-- `not-applicable`: base SHA上に当該PR操作へ適用される自動workflowが0本であり、かつ承認済みIssueが自然push CIを必須としていないことを確認できた場合だけ
+- `not-applicable`: base SHA上に当該PR操作へ適用される自動workflowが0本であることを確認できた場合だけ
 
 `failed|pending|missing|unknown` は `HIGH_RISK_TECH_GATE: blocked`。
 
-`not-applicable` はCI成功を意味しない。Issueが非CI検証のみで成立することを明示し、その検証がすべて成功した場合だけPMが技術ゲートを通せる。承認済みIssueが自然push CIを必須としている場合、必要job/checkや対応証拠の不足を `not-applicable` にしない。初回workflow導入の限定例外を適用できない、または例外の期待集合・対応run・必要checkを確定できない場合は、既存語彙の `unknown` または `missing` とし、`HIGH_RISK_TECH_GATE: blocked` とする。
+`not-applicable` はCI成功を意味しない。Issueが非CI検証のみで成立することを明示し、その検証がすべて成功した場合だけPMが技術ゲートを通せる。
+
+##### 自然push CIを必須とするPRの追加条件
+
+本節は、承認済みの適用先Issueが自然pushによるCI成功を必須としているPRにだけ適用する。それ以外のPRについては、期待集合の確定、run照合、`CI_STATUS` の判定を本節より前の規定どおりとし、変えない。
+
+1. **必要checkの定義**: 承認済みIssue本文の受け入れ条件に明示された job/check とする。受け入れ条件の番号は固定しない。manifest v1 に定義のない独自キーからは読み取らない。記載が無い、または対応する workflow を確定できない場合は `CI_STATUS` を `unknown` とする。
+2. **baseに該当する自動workflowが1本以上ある場合**: base 由来の期待集合と、その run 照合の規則を変えずに用い、全必要checkの成功を `passed` の条件に加える。base 由来 workflow の run に、承認済み event/ref の照合を新たに求めない。
+3. **baseに該当する自動workflowが0本の場合**: 承認済みIssueが初回 workflow 導入を明示しているときに限り、初回 workflow 例外として、承認 manifest 内の新規 workflow を期待集合に含める。明示が無ければ例外を使わず `CI_STATUS` を `unknown` とする。例外の各 workflow は、Issue本文の対象 path・必要check と承認 manifest v1 の `changes[].op` / `path` が対応し、`op=add`、固定 base に不存在、固定 HEAD に存在することを要する。
+4. **自然push runの証拠**: 必要checkを実行する自然push run、および初回 workflow 例外の run に限り、workflow ID/path、workflow 内容の blob SHA、承認済み event/ref、実行 event/ref、run ID/attempt、必要check、run と check の結論、checkout SHA を記録し、repo、固定 HEAD、PR と対応付ける。PR 作成前の run は、payload に PR 番号が無いことだけを理由に除外せず、上記が一致すれば採用する。この照合に PR 番号は要らない。
+5. **run選択**: 条件に合う最新の有効 run を、run ID と attempt で1つに決める。承認済みIssueがより厳格な選択規則を定めていれば、それを優先する。
+6. **`passed` に追加する条件**: 本節の適用対象PRでは、期待 workflow の対応 run が既存規定どおり success であることに加え、すべての必要checkが、選んだ run のその attempt と固定 HEAD に属し、success であること。run 全体の成功や、別 attempt・別 run の同名 check の成功で代用しない。
+7. **`not-applicable` は使わない**: 本節の適用対象PRでは `CI_STATUS` に `not-applicable` を付けない。`passed` 以外は既存の規定どおり `HIGH_RISK_TECH_GATE: blocked` とする。複数の事象が重なる場合も `passed` にはしない。
+8. **事象と `CI_STATUS` の対応**（1事象1値。本節の適用対象PRで、以下に該当する事象があれば、表中の値で `CI_STATUS` を確定する）:
+
+| 事象 | `CI_STATUS` |
+|---|---|
+| 必要な自然push runが未起動 | `missing` |
+| 実行中・待機中 | `pending` |
+| run または必要checkの失敗 | `failed` |
+| 取得不能 | `unknown` |
+| 必要checkの skip | `failed` |
+| SHA または manifest の不一致 | `unknown` |
+| 選んだ run に必要checkが存在しない | `missing` |
+| 手動実行（`workflow_dispatch`）しか無い | `missing` |
 
 通過時:
 

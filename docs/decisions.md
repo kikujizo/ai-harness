@@ -4585,3 +4585,119 @@ Issue #185（https://github.com/kikujizo/ai-harness/issues/185）は、その先
 - [ ] 読み戻した上流 main SHA の後に、親 Issue #184 の順序で、上流の実効ルールと必要な役割文書から週次計数を除く別 Checkpoint を評価する（本 PR ではやらない）
 - [ ] その上流 main の readback の後に、下流 `ai-dev-workflow` を同期する別 Checkpoint を評価する（本 PR ではやらない）
 - [ ] 設定反映、タスク登録、AI設定への貼付、実ホスト実行は、別対象と別 scope のままにする（本 PR ではやらない）
+
+---
+
+# Decision: 初回workflow導入に限る期待集合の例外を発効前に記録する（Issue #212）
+
+Date: 2026-12-18
+Status: Accepted
+Related Issues: #212
+Related PRs: なし
+
+## 決定事項
+
+baseに当該PRイベント用の自動trigger workflowが0本であり、承認済みIssueが「初回workflow導入」と「自然pushによるCI成功」を明示している場合に限り、承認済みIssueの変更manifestが固定した、PRの固定HEAD上の新規workflowを期待集合へ含める。通常PRの期待集合は、従来どおりbase SHAから確定し、縮めない。既存の `CI_STATUS` の値、G4、独立レビュー、承認、fail-closedは維持する。新しい `CI_STATUS` の値は加えない。判定条文の正本は `AGENTS.md`「期待workflowの確定」と「`CI_STATUS`」であり、`.agents/skills/pm-review/SKILL.md` は同じ条件を短く書く。
+
+**Status: Accepted が表すもの**は、この設計判断の記録である。実効ルールの発効、導入先での適用、merge承認を意味しない。本Decision Logの追記、または当該PRのmergeだけでは、正本は発効しない。実効ルールのmerge後に、mainのSHAをreadbackして確認する。導入先への適用と同期は別途確認し、対象PRの適用可否は別のPM評価とする。`implementation_start` の承認は、`merge`、`settings_apply`、`execution` へ流用しない。本エントリは `HIGH_RISK_TECH_GATE: passed` を宣言しない。
+
+## 背景・課題
+
+Issue #212（https://github.com/kikujizo/ai-harness/issues/212）は、baseにworkflowが無く、承認済みIssueが初回workflow導入と自然CI成功を要求する高リスクPRを、既存の `CI_STATUS` のまま判定できる契約を求めている。起票時に参照した正本は https://github.com/kikujizo/ai-harness/blob/1d06d1c61998df2f8d9f5464208ac8c671675e3b/AGENTS.md#L678-L728 である。そこでは期待集合をPRのbase SHAから確定し、base SHA上に当該PR操作へ適用される自動workflowが0本であることを確認できた場合だけ `not-applicable` とする。非CIだけを根拠に、初回workflowの成功へ読み替える経路は無い。
+
+事例は https://github.com/kikujizo/recipe-memo/pull/18 と https://github.com/kikujizo/recipe-memo/issues/17 である。固定事例は base `1055bad47dcbc75761533d5655e201c32f3dee8f`、HEAD `898ac5c271cd69715720dba2f05c84a41c06e5ef` で、baseのworkflowは0本であり、自然pushによるCI成功が要求されていた。PM判定は https://github.com/kikujizo/recipe-memo/pull/18#issuecomment-7774205229 、X3原文は https://github.com/kikujizo/recipe-memo/pull/18#issuecomment-7771472780 、G4記録は https://github.com/kikujizo/recipe-memo/pull/18#issuecomment-7761090001 、事例runは https://github.com/kikujizo/recipe-memo/actions/runs/49254953582 である。この事例は契約の動機である。本エントリのAcceptedによって、recipe-memoへ適用済みにはしない。
+
+`AGENTS.md` と `.agents/skills/pm-review/SKILL.md` の変更は、カテゴリ③に該当する。Decision Logへの書き込みは、後続AIが参照する正本の変更として、包括規則により `risk=high` である。
+
+## 採用する方針
+
+- 通常PRの期待集合は、base SHA上の、当該PR操作に適用される自動trigger workflowから確定する。base上に1本以上あるときは、この既定だけを使い、期待集合を縮めない。
+- 限定例外は、固定base上の当該PRイベント用自動trigger workflowが0本であること、承認済みIssueが「初回workflow導入」と「自然pushによるCI成功」を明示していること、承認manifestがこの例外と必要なworkflow/checkおよび対象workflowを固定していること、をすべて満たすときだけ使う。
+- 例外の対象は、そのmanifestが固定し、PRの固定HEADに存在するworkflowだけである。workflow path、内容を指すblob SHA、固定HEAD、承認済みevent/refを照合できる形で記録する。manifestに例外と必要なworkflow/checkが無いときは、例外を適用しない。
+- 期待集合に採用したworkflowごとに、workflow ID/path、実行eventとref、run IDとattempt、必要job/check、runとcheckの結論、workflow checkout SHAを記録し、固定HEADおよびPRとの対応を照合する。
+- PR作成前の自然push runは、payloadにPR番号がないことだけを理由に除外しない。repo、承認済みref/event、workflow ID/pathとblob SHA、HEAD/checkout SHA、必要checkを照合し、同じPRの固定HEADに対応付けられる場合に限り採用する。
+- 手動実行は、承認された自然pushの証拠にしない。`workflow_dispatch` のrunだけでは、例外の期待workflowを満たさない。
+- 同じ固定HEADに複数runがあるときは、既存の「当該PR状態に対応する最新の有効run」を維持し、run IDとattemptで一意に示す。承認済みIssueのより厳格なrun選択は、この例外で上書きしない。
+- `CI_STATUS` の定義と語彙は変えない。`passed` は、期待workflowの対応runがすべてcompleted/successであり、観測された必須classic statusもsuccessの場合に限る。例外を適用するとき、期待集合を0件のまま `not-applicable` にしない。例外の期待集合、対応run、必要checkを確定できないときは、`unknown` または `missing` 等とし、`HIGH_RISK_TECH_GATE: blocked` とする。証拠不足を `passed` または `not-applicable` に変換しない。
+- 例外の前提を満たさないときは、従来どおりbase由来の規則を使う。base SHA上に当該PR操作へ適用される自動workflowが0本であることだけを確認できた場合の `not-applicable` は、既存定義のままとする。
+- G4、独立レビュー、承認、fail-closedは緩めない。実装担当は `HIGH_RISK_TECH_GATE: passed` を自己確定しない。
+
+**検証可能な判定例**（条文の意味は `AGENTS.md` の当該節が正本）:
+
+- 成立: baseの自動trigger workflowが0本、承認済みIssueが初回workflow導入と自然pushによるCI成功を明記、承認manifestが新規workflowを固定している。固定HEADのそのworkflowを期待集合へ追加する。
+- 成立: PR作成前のpushでも、repo、承認済みref/event、workflow ID/pathとblob SHA、HEAD/checkout SHA、必要checkが一致し、run IDとattemptで一意に追跡できる。その場合に限り、同じPRの固定HEADへ対応付ける。
+- 成立: 必要なrunとcheckがすべて成功し、必須classic statusもsuccessであり、Issue固有検証も成功している。発効と導入先適用の確認後に、既存定義の `passed` の判定対象になる。
+- 不成立: baseに自動trigger workflowが1本以上ある、Issueに初回導入または自然pushによるCI成功の明示が無い、またはmanifestに例外とworkflow/checkが無い。例外を使わず、通常のbase由来の規則を使う。
+- 不成立: PR番号がpayloadに無いこと以外の対応根拠が無い、blob SHAまたはHEADが不一致、run IDまたはattemptが不明、必要checkが不明。そのrunは採用しない。
+- 不成立: run未起動は `missing`、実行中は `pending`、失敗やskipは成功扱いにしない。取得不能や対応不明は `unknown`。SHAまたはmanifestの不一致、必要checkの欠落、必要job/checkの成功未確認は `HIGH_RISK_TECH_GATE: blocked` とする。未許可の手動実行と、`workflow_dispatch` だけのrunは成立の証拠にしない。
+- 不成立: CI不要扱い、`CI_STATUS` の値の追加、例外適用中の `not-applicable` への逃避、G4の免除、実装者による `HIGH_RISK_TECH_GATE: passed` の自己確定。
+- 不成立: 本エントリのAccepted、Decision Logの追記、またはPRのmergeだけで、発効済み、導入先へ適用済み、既存PRへ適用済みとする。
+
+## 採用しない方針 / 却下した代替案
+
+- **baseのworkflowが0本なら、Issueの明示やmanifestが無くても新規workflowを期待集合へ入れる**: メリットは、初回導入のPRをすぐ判定できること。デメリットは、通常PRの `not-applicable` が使えなくなり、承認された範囲を超えて期待集合が広がること。却下理由は、例外を、0本、初回workflow導入の明示、自然pushによるCI成功の明示、manifestの固定が揃った場合に限る契約に反すること。
+- **通常PRのbase由来の期待集合を、新しい例外に合わせて縮める**: メリットは、期待集合の決め方が一つに見えること。デメリットは、base上にworkflowがあるPRの既存判定が変わること。却下理由は、通常PRの既定を維持し、期待集合を縮めない契約に反すること。
+- **PR番号がpayloadに無い自然pushを常に除外する、または対応根拠が無くても採用する**: メリットは、PR作成後のrunだけ、または見えたrunをすぐ使えること。デメリットは、自然pushの成功を落とすか、別のrunを当該PRの証拠にすること。却下理由は、PR番号の有無だけを除外理由にせず、repo、ref、event、workflow、blob SHA、HEAD、必要checkの一致で対応付ける契約に反すること。
+- **`workflow_dispatch` または手動実行だけで、承認された自然pushの成功とする**: メリットは、自然pushが無いときもCI成功に見えること。デメリットは、承認された起動条件と別の実行を成功にすること。却下理由は、手動実行を自然pushの証拠にせず、`workflow_dispatch` だけでは例外の期待workflowを満たさない契約に反すること。
+- **証拠不足を `passed` または `not-applicable` にする、または新しい `CI_STATUS` の値を足す**: メリットは、初回導入を既存の空集合か、新しい成功値で通過できること。デメリットは、未確認を成功または対象外にすること。却下理由は、既存語彙を維持し、確定できないときは `unknown` または `missing` 等で `HIGH_RISK_TECH_GATE: blocked` とする契約に反すること。
+- **G4、独立レビュー、承認、fail-closedを、初回workflow例外では免除する**: メリットは、workflowが無かったリポジトリの通過が速いこと。デメリットは、成功条件とレビューの独立が落ちること。却下理由は、これらの契約を緩めないことに反すること。
+- **本Accepted、Decision Logの追記、またはPRのmergeだけで発効させ、導入先と既存PRへ適用する**: メリットは、事例のPRを同じ判断で進められること。デメリットは、未発効の規則を推測適用すること。却下理由は、実効ルールのmerge後のmain SHAのreadbackと、導入先の別確認、対象PRの別PM評価を分ける契約に反すること。
+- **`implementation_start` の承認を merge へ流用する**: メリットは、承認が一つに見えること。デメリットは、scopeとsubjectが違うこと。却下理由は、実装開始承認を発効点へ流用しない契約に反すること。
+- **本エントリで `HIGH_RISK_TECH_GATE: passed` を宣言する**: メリットは、記録と同時に技術ゲートが済んだように見えること。デメリットは、実装担当が別主体の判定を先取りすること。却下理由は、技術ゲートの最終判定を実装担当が自己確定しない契約に反すること。
+- **既存Decision本文を書き換え、または `Superseded` にする**: メリットは、古いCI判定と新しい例外が同じファイルで矛盾して見えなくなること。デメリットは、過去の判断の意味が後から変わること。却下理由は、既存エントリを編集せず、末尾へ追記する契約に反すること。
+
+## 判断理由
+
+- 値を増やさず、期待集合へ入れる条件だけを限定した。`passed` の定義は、対応runがすべてcompleted/successであり、観測された必須classic statusもsuccessである、という既存の箇条書きのままにした。
+- 例外の前提を満たさない通常PRでは、base由来の期待集合と、0本を確認できた場合の `not-applicable` を残した。例外を適用するのに期待集合やrunや必要checkを確定できないときは、`not-applicable` へ逃がさない。
+- PR作成前の自然pushは、PR番号がpayloadに無いことだけでは除外しない。採用には、repo、承認済みref/event、workflow、blob SHA、HEAD/checkout SHA、必要checkの一致と、run IDおよびattemptによる一意の特定を必要とした。
+- 事例のrun URLは動機として残し、本記録のAcceptedをrecipe-memoへの適用済みとは読まないようにした。
+- 発効は、実効ルールのmerge後にmainのSHAをreadbackして確認する段まで分けた。導入先の同期と、個々のPRへの適用は、さらに別の確認と別のPM評価にした。
+
+## リスク（不可逆4カテゴリ、および包括規則の該当有無）
+
+本Checkpoint（`AGENTS.md`、`.agents/skills/pm-review/SKILL.md`、`docs/decisions.md`）について:
+
+- ① 秘匿・個人情報: 非該当
+- ② 課金: 非該当。追加費用は導入しない
+- ③ 権限・パイプライン自己変更: 該当。`AGENTS.md` と `.agents/skills/pm-review/SKILL.md` の変更は、正本とAIエージェント設定の変更である
+- ④ 不可逆データ操作: 非該当
+
+**包括規則に該当する。** Decision Logへの書き込みは、後続AIが本エントリを正本として判断に使う。カテゴリ③と包括規則の双方に該当するため、`risk=high` とする。片方だけを見て通常リスクへ下げない。
+
+最大の懸念は、Acceptedまたはmergeを発効と読み、mainのreadback、導入先の確認、独立レビュー、別scopeの承認を欠いたまま後続を進めることである。本エントリは `HIGH_RISK_TECH_GATE: passed` を宣言しない。
+
+## 影響範囲
+
+- `AGENTS.md`（「期待workflowの確定」への限定例外の追記と、「`CI_STATUS`」への失敗時の扱いの追記。既存の `CI_STATUS` の箇条書きは変えない）
+- `.agents/skills/pm-review/SKILL.md`（固定HEADでの高リスク技術ゲート確認への、同じ条件の短い追記）
+- `docs/decisions.md`（本エントリの末尾追記のみ）
+- 変更しない: 既存のDecision本文、workflow、検証スクリプト、役割定義、その他の文書、recipe-memoのコードとPR
+
+本記録の追記と、当該PRのmergeだけでは、実効ルールは発効しない。導入先への適用も、既存PRへの適用も、この記録だけでは起きない。
+
+## 取り消し手順
+
+- 記録を含むPRのmerge前に判断を撤回する場合は、PMへ差し戻し、当該PRを発効させない。
+- merge後に記録または条文を取り消す場合は、別の承認済みCheckpointで、当該PRのrevert、または履歴を保持した `Superseded` の記録を行う。正本とDecision Logへの書き込みはカテゴリ③および包括規則に該当するため、その時点のリスク分類、独立レビュー、CI、技術ゲート、必要な人間承認を新規に成立させる。古い承認は流用しない。
+- 文書のrevertは可能である。後続AIが本記録を参照して既に実施した操作の副作用は、記録の訂正やrevertだけでは戻せない場合がある（**不可逆**）。撤回時は、その影響を別途評価する。
+- 本記録の撤回だけでは、未着手の導入先同期は始まらない。同期が既に発効している場合は、別Checkpointで対象を整合して戻す。
+
+## 見直す条件
+
+次のいずれかが起きた場合は、本記録を黙って改訂せず、別途PM評価へ戻す。
+
+- 例外を、base上に自動trigger workflowが1本以上あるPRへ広げる必要が生じた場合（本記録では広げない）
+- 既存の `CI_STATUS` の値では判定できない事例が出た場合（本記録では値を足さない）
+- 導入先の同期が、維持するとしたG4、独立レビュー、承認、fail-closedと衝突した場合（衝突した側を黙って緩和せず、PMへ戻す）
+- 本scopeが、指定の3ファイル以外へ広がりそうな場合（広げずCodex技術PMへ戻す）
+
+## 次アクション
+
+- [x] Cursor が `AGENTS.md`、`.agents/skills/pm-review/SKILL.md`、`docs/decisions.md` の指定箇所へ、本契約と本エントリを追記する
+- [ ] 固定HEADのレビュー。受け入れ条件の照合を技術レビューより先に行う。実装者は独立レビューを確定しない
+- [ ] 必要な独立レビュー。実装者自身は、そのレビューを代行しない
+- [ ] 固定HEADのCIと、実装者以外の別主体による技術ゲート。実装担当は `HIGH_RISK_TECH_GATE: passed` を自己確定しない
+- [ ] 別scopeの発効点承認と、必要なreadback。subjectは対象scopeの現行契約に従う。`implementation_start` の承認はmergeへ流用しない
+- [ ] 実効ルールをmergeしたあと、mainのSHAをreadbackして確認する。本エントリのAccepted、Decision Logの追記、PRのmergeだけでは発効しない
+- [ ] 導入先への適用と同期は、別途確認する。対象PRへ適用するかは、別のPM評価とする（本記録ではrecipe-memoへ適用しない）

@@ -690,6 +690,25 @@ PR #135の既存implementation_startに使った次のv1 recordだけは、既�
 PRのbase SHAに存在する `.github/workflows/*.yml|yaml` を読み、当該PR操作に適用される自動trigger
 （例: `pull_request` / `pull_request_target` の opened/synchronize/reopened/edited）を持つworkflowを期待集合とする。
 
+このbase由来の確定は、通常PRの既定である。当該PR操作に適用される自動trigger workflowが、base上に1本以上あるときは、この既定だけを使い、期待集合を縮めない。
+
+限定例外は、次をすべて満たすときだけ使う。固定base上の当該PRイベント用自動trigger workflowが0本である。
+承認済みIssueが「初回workflow導入」と「自然pushによるCI成功」を明示している。承認済みIssueの変更manifestが、この例外と必要なworkflow/checkを明記している。
+対象は、そのmanifestが固定し、PRの固定HEADに存在するworkflowだけである。
+workflow path、内容を指すblob SHA、固定HEAD、承認済みevent/refを、照合できる形で記録する。
+manifestにこの例外と必要なworkflow/checkが無いときは、例外を適用しない。
+
+期待集合に採用したworkflowごとに、workflow ID/path、実行eventとref、run IDとattempt、
+必要job/check、runとcheckの結論、workflow checkout SHAを記録し、固定HEADおよびPRとの対応を照合する。
+
+PR作成前の自然push runは、payloadにPR番号がないことだけを理由に除外しない。repo、承認済みref/event、
+workflow ID/pathとblob SHA、HEAD/checkout SHA、必要checkを照合し、同じPRの固定HEADに対応付けられる場合に限り採用する。
+
+手動実行は、承認された自然pushの証拠として扱わない。`workflow_dispatch` のrunだけでは、この例外の期待workflowを満たさない。
+
+同じ固定HEADに複数runがあるときは、本節の「当該PR状態に対応する最新の有効run」を維持する。採用したrunは、run IDとattemptを含めて一意に示す。
+承認済みIssueが、同じ固定HEADについてより厳格なrun選択を既に定めているときは、その規則をこの例外で上書きしない。
+
 manual-only `workflow_dispatch` は自動PR技術ゲートの期待集合に入れない。
 
 各期待workflowについて、PR番号・head branch・fixed HEAD・workflow id/name・eventを照合して対応runを特定する。
@@ -710,6 +729,17 @@ classic commit statusesは補助信号として取得するが、`statuses=[]` �
 `failed|pending|missing|unknown` は `HIGH_RISK_TECH_GATE: blocked`。
 
 `not-applicable` はCI成功を意味しない。Issueが非CI検証のみで成立することを明示し、その検証がすべて成功した場合だけPMが技術ゲートを通せる。
+
+初回workflowの限定例外を適用するときも、期待集合を0件のまま `not-applicable` にしない。`passed` の定義は、上の箇条書きから変えない。
+例外の前提を満たさないときは、従来どおりbase由来の規則を使う。
+base SHA上に当該PR操作へ適用される自動workflowが0本であることだけを確認できた場合の `not-applicable` は、既存定義のままとする。
+
+例外の期待集合、対応run、必要checkを確定できないときは、既存語彙の `unknown` または `missing` 等で扱い、`HIGH_RISK_TECH_GATE: blocked` とする。
+証拠不足を `passed` または `not-applicable` に変換しない。runが未起動なら `missing`、実行中なら `pending` とする。失敗やskipは成功扱いにしない。
+必要job/checkの成功を確認できないときは、`passed` にしない。
+
+取得不能や対応不明は `unknown` とする。SHAまたはmanifestの不一致、必要checkの欠落、未許可の手動実行は、成立の証拠にせず `HIGH_RISK_TECH_GATE: blocked` とする。
+この例外は、G4、既存の `CI_STATUS` の値、独立レビュー、承認、fail-closedを緩めない。新しい `CI_STATUS` の値は加えない。
 
 通過時:
 

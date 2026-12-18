@@ -61,6 +61,9 @@ description: GitHub Issueや実装依頼を技術PMとして評価するSkill。
 6. `failed|pending|missing|unknown` → `HIGH_RISK_TECH_GATE: blocked`
 7. 全期待workflow成功かつ非CI検証完了時のみ `HIGH_RISK_TECH_GATE: passed` と `CI_STATUS: passed|not-applicable` を出力する
 8. **実装AIは `HIGH_RISK_TECH_GATE: passed` を自己最終確定しない**（Codex PMが最終判定）
+9. 通常PRの期待集合は手順1のbase由来のままとし、縮めない。限定例外（正本は `AGENTS.md`「期待workflowの確定」）は、固定base上の当該PRイベント用自動trigger workflowが0本であり、承認済みIssueが「初回workflow導入」と「自然pushによるCI成功」を明示し、承認manifestがこの例外と必要workflow/checkおよび対象workflowを固定しているときだけ使う。対象は、そのmanifestが固定し、固定HEADに存在するworkflowだけである。baseに該当workflowがある、またはmanifestに例外と必要workflow/checkが無いときは使わない。前提を満たさない通常PRは手順1のままとし、base SHA上に当該PR操作へ適用される自動workflowが0本であることだけを確認できた場合の既存の `not-applicable` も維持する
+10. 例外で採用するworkflowごとに、workflow ID/path、内容のblob SHA、実行eventとref、承認済みevent/ref、run IDとattempt、必要job/check、runとcheckの結論、checkout SHAを記録し、固定HEADおよびPRと照合する。PR作成前の自然push runは、payloadにPR番号がないことだけを理由に除外しない。repo、承認済みref/event、workflow ID/pathとblob SHA、HEAD/checkout SHA、必要checkが一致し、同じPRの固定HEADに対応付けられる場合に限り採用する。同じ固定HEADの複数runは、当該PR状態に対応する最新の有効runを使い、run IDとattemptで一意に示す。より厳格なIssue固有のrun選択は上書きしない
+11. 手動実行は承認された自然pushの証拠にしない。`workflow_dispatch` のrunだけでは例外の期待workflowを満たさない。手動実行のみ、manifest不足、照合不能、必要check欠落、期待集合・対応run・必要checkの未確定は通過にしない。証拠不足を `passed` や `not-applicable` にせず、`unknown` または `missing` 等で手順6の `HIGH_RISK_TECH_GATE: blocked` とする。例外を適用するとき、期待集合0件の `not-applicable` にしない。run未起動は `missing`、実行中は `pending`、失敗やskipは成功扱いにしない。取得不能や対応不明は `unknown`。SHAまたはmanifestの不一致、必要checkの欠落、必要job/checkの成功未確認は `HIGH_RISK_TECH_GATE: blocked` とする。G4、手順5の `CI_STATUS` 値、独立レビュー、承認、fail-closedは緩めない。新しい `CI_STATUS` 値は加えない
 
 ## 出力
 

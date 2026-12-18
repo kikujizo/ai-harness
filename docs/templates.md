@@ -70,10 +70,8 @@ REVIEW_VERDICT: {approve|request-changes} [risk=high]
 書式の正本はルートの `AGENTS.md` verdict 節。要点のみ:
 
 - `route`: 次に処理を担当する主体（`cursor`・`claude-code`）。AI PMが確定して付与。
-- `gate`: 満たすまで不可逆操作を実行しない停止条件。高リスク推奨: `gate=human_approval`
-  （不可逆操作の発効点＝merge・設定反映での人間approve/deny。実装開始の事前承認ではなく、
-  人間が作業する意味でもない）。
-- `route=human`: deprecated 互換表記。意味は人間承認ゲート。今後の推奨は `gate=human_approval`。
+- `gate`: 満たすまで、確認が必要な操作を実行しない停止条件。`gate=human_approval` の使い方はルート `AGENTS.md` verdict 節に従う。ここへ再掲しない。
+- `route=human`: deprecated。読み方は `AGENTS.md` verdict 節。
 - 補助行 (`SUBJECT_VERDICT` / `ARTIFACT_READINESS`): 評価対象の状態や成果物の準備状況を分離して報告する際に使用。詳細は `AGENTS.md` 参照。
 
 ## 4. Decision Log（既定は `docs/decisions.md` へ追記。導入先に `docs/decisions/` の日付ファイル慣行が既にあればそちらに従う）
@@ -110,7 +108,7 @@ Related PRs: #
 -
 
 ## 取り消し手順
-この決定を撤回する場合、何をどう戻すか。不可逆な部分があれば「不可逆」と明記し、人間承認を記録する。
+この決定を撤回する場合、何をどう戻すか。不可逆な部分があれば「不可逆」と明記する。確認が必要かはルート `AGENTS.md`「オーナーへ確認する操作（正本）」に従う。
 -
 
 ## 見直す条件
@@ -170,7 +168,7 @@ Related PR: #
 {この変更を1行で説明}
 ````
 
-## 6. 昇格提案（knowledge-reflux → 人間承認）
+## 6. 昇格提案（knowledge-reflux → 独立レビュー）
 
 P3（Issue #73）マージ後の新規昇格提案に使う。帰属区分の正本は `docs/harness/knowledge/reflux.md` §3層帰属区分。
 
@@ -239,7 +237,7 @@ P3（Issue #73）マージ後に新規作成・新規昇格する項目には帰
 ## 9. 高リスク scope=merge 監査証跡テンプレ
 
 起点 commit `08c6c7fb0a42b637bceea9edbe0aeb0b8e2816fc`（PR #135 merge 自身を含む）以降に merged された PR について、
-high-risk かつ `scope=merge` 発効点が成立した対象のみを監査する。通常リスクの自動マージは対象外。
+`scope=merge` の承認recordを使う対象のみを監査する。high-risk であることだけでは `scope=merge` を成立させない。使う場合の正本はルート `AGENTS.md`「オーナーへ確認する操作（正本）」と verdict 節である。条件はここへ再掲しない。通常リスクの自動マージは対象外。
 証跡不足を推測で `pass` にしない。`verdict` は `pass` / `incident` / `unknown` のみ。
 
 **監査候補抽出（high-risk集合の正本はルート AGENTS.md）**:
@@ -254,7 +252,7 @@ Decision Log 単独 PR も、包括規則の「正本資産への書き込み」
 # 高リスク scope=merge 限定監査
 
 起点commit: 08c6c7fb0a42b637bceea9edbe0aeb0b8e2816fc
-検索条件: 起点以降に merged された PR のうち、risk=high かつ APPROVAL_SCOPE: merge 発効点が成立したもの
+検索条件: 起点以降に merged された PR のうち、`scope=merge` の承認recordを使うもの。high-risk であることだけでは対象にしない
 
 ## 対象PR: #{N}
 

@@ -12,7 +12,7 @@ description: PM作業の開始時に、Terra・Luna・Solの候補route、安全
 ## 手順
 
 1. **高リスクを先に判定する**
-   秘匿・個人情報、課金、権限・パイプライン自己変更、不可逆データ操作のいずれかなら、`route_candidate=sol` と `gate=human_approval` を出す。分析はできても、人間承認まで不可逆な実行を停止する。
+   秘匿・個人情報、課金、権限・パイプライン自己変更、不可逆データ操作のいずれかなら、`route_candidate=sol` とする。分析はできても、不可逆な実行はしない。確認が必要かはルート `AGENTS.md`「オーナーへ確認する操作（正本）」に従う。高リスクであることだけでは `gate=human_approval` を出さない。
    この高リスク判定は以下の通常候補より常に優先する。高リスクでなければ、次の順序へ進む。
 2. **通常の候補routeを優先順位どおり判定する**
    次の順序で、最初に一致したrouteを採用する。
@@ -50,7 +50,7 @@ ROUTE_BLOCKED
 route_candidate=sol
 stop_reason=<Sol必須だが利用不能>
 unfinished_decision=<未完了の判断>
-unblock_condition=<名前付きSolエージェントを利用可能にする、または人間が判断する>
+unblock_condition=<名前付きSolエージェントを利用可能にする>
 ```
 
 ## 例
@@ -58,7 +58,7 @@ unblock_condition=<名前付きSolエージェントを利用可能にする、�
 - 一般的なIssueのPM評価: `route_candidate=terra`、`route_executed=terra_parent`、`parent_child=parent_only`
 - 形式固定の大量分類だがLuna未対応: `route_candidate=luna`、`route_executed=terra_parent`、`fallback=terra_parent`
 - 仕様矛盾を含む最終裁定でSol未対応: `ROUTE_BLOCKED`。対象判断を停止する。
-- 権限・パイプライン自己変更: `route_candidate=sol`、`gate=human_approval`。不可逆な実行を停止する。
+- 権限・パイプライン自己変更: `route_candidate=sol`。不可逆な実行はしない。確認が必要かはルート `AGENTS.md`「オーナーへ確認する操作（正本）」に従う。
 
 ## 禁止事項
 
@@ -67,4 +67,4 @@ unblock_condition=<名前付きSolエージェントを利用可能にする、�
 - `ROUTE_BLOCKED`のSol必須判断をTerraで最終裁定しない。
 - core昇格、lab継続、Archiveを自動決定しない。
 
-実案件2回以上の記録が蓄積した時点で、成果、呼び出し回数、入出力量概算、誤ルーティング、停止、節約仮説をまとめる。core昇格・lab継続・Archiveの最終判断は人間が行う。
+実案件2回以上の記録が蓄積した時点で、成果、呼び出し回数、入出力量概算、誤ルーティング、停止、節約仮説をまとめる。core昇格・lab継続・Archiveの確定には、実装AIと別の主体によるレビューの approve を要する。このSkillは昇格を確定しない。

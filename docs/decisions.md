@@ -4757,3 +4757,110 @@ Issue #214（https://github.com/kikujizo/ai-harness/issues/214）は、配送と
 - [ ] 別scopeの発効点承認とreadback。`implementation_start` の承認はmergeへ流用しない
 - [ ] merge後に `main` を読み戻し、反映をIssue #214へ記録する
 - [ ] その後、`ai-dev-workflow` への同期が必要かをPMが判断する
+
+---
+
+# Decision: オーナーへの確認は、元に戻せない操作・課金・この決まりをゆるめる変更の3つだけにする（Issue #217）
+
+Date: 2026-12-19
+Status: Accepted
+Related Issues: #217, #188
+Related PRs: 本エントリを追加するPR
+
+## 決定事項
+
+オーナー（人間）の確認が必要なのは、元に戻せない操作、課金、この決まりをゆるめる変更の3つだけとする。定義は `AGENTS.md`「オーナーへ確認する操作（正本）」の1か所に置く。高リスクの実装開始と merge は、この3つに当たらない限り確認しない。高リスクPRの merge は、同ファイル「高リスクのmerge条件」を満たしたときにAIが行う。
+
+本Issueの実装開始と merge の根拠は、2026-12-19 にオーナーが対話で述べた次の決定である。これは新しい規則の先取りではなく、この改定を merge まで進めることへの個別の指示である。他の案件へ流用しない。`HUMAN_APPROVAL_RECORD: v2` は、本Issueについては作成しない。
+
+1. merge は、高リスクでも AI のゲートを設計どおり通ったら行う。merge 承認はやめる。
+2. 技術判断はしない。確認が要るのは、元に戻せない操作と、課金が発生する場合である。それ以外は、基本ルールに沿っている限り確認しない。発言の「課金を指せる場合」は、課金が発生する場合と解釈した。
+3. merge 承認も不要である。
+4. 規則文書の変更も、この歯止めつきで、事前の確認なしに進めてよい。歯止めは、元に戻せない操作と課金は確認するという決まり自体をゆるめるときだけ、必ず確認する。
+
+## 背景・課題
+
+それまでは、高リスクの実装開始と、merge・設定反映・実行の直前に、人間の approve/deny を求めていた。オーナーは技術判断をしない。AI のゲートを通った merge を、人間が止める手続きは使わない。
+
+関連する改定計画は https://github.com/kikujizo/ai-harness/issues/188#issuecomment-7848524211 、先行適用の記録は https://github.com/kikujizo/ai-harness/pull/216#issuecomment-7848421608 である。
+
+## 採用する方針
+
+- 確認の定義は `AGENTS.md`「オーナーへ確認する操作（正本）」だけに置く。他のファイルは参照にする
+- 高リスクの意味は、高リスクの merge 条件と追加レビューが必須であることとする。4カテゴリ、包括規則、high と normal の境界は変えない
+- 高リスクでも、PM評価で `route` を確定する。`implementation_start` と `PROPOSED_ROUTE` は廃止し、過去の記録を読むための互換説明を1か所に残す
+- `HUMAN_APPROVAL_RECORD: v2` は、残る scope（`merge`、`settings_apply`、`execution`）について残す。`scope=merge` は、正本の3項目に当たる場合だけ使う
+- 基準、knowledge、Skill、inbox の昇格や停止は、実装AIと別の主体によるレビューの approve を要する。発火回数などの証拠と、AIが自分だけで昇格できないことは変えない
+- 独立レビュー、追加レビュー、CI判定、レビュー担当の条件は変えない
+
+## 採用しない方針 / 却下した代替案
+
+- 高リスクの merge を、これまでどおり人間の approve のあとで行う案: オーナーは技術判断をしないため却下
+- 確認をすべてなくす案: 元に戻せない操作と課金の歯止めがなくなるため却下
+- `HUMAN_APPROVAL_RECORD: v2` を廃止する案: 残る scope の記録が弱くなるため却下
+- 進行中の https://github.com/kikujizo/ai-harness/pull/207 と https://github.com/kikujizo/ai-harness/pull/191 を、本Issueで閉じるか直す案: 本Issueの範囲を超えるため却下
+
+## 判断理由
+
+確認を3つに限ると、人間が技術判断を代行しなくなる。戻せない操作と課金と、その歯止めをゆるめる変更には確認が残る。判定できない場合は確認する側に倒す。
+
+## 変更の前後
+
+- 前: 高リスクの実装開始の前と、merge・設定反映・実行の直前に、人間の approve/deny が必要だった
+- 後: 確認は正本の3つだけである。高リスクの実装は、PM評価と正式な割当がそろえば始める。merge は、固定HEADで高リスクの merge 条件がそろったときに行う。3つに当たる場合と、merge や設定反映をきっかけに元に戻せない操作または課金が自動で動く場合は、その前に確認する
+
+## リスク（不可逆4カテゴリ、および包括規則の該当有無）
+
+本Checkpoint（manifest の26ファイル）について:
+
+- ① 秘匿・個人情報: 非該当
+- ② 課金: 非該当。追加費用は導入しない
+- ③ 権限・パイプライン自己変更: 該当。`AGENTS.md`、`CLAUDE.md`、役割文書、Skill、AI設定の変更である
+- ④ 不可逆データ操作: 非該当
+
+**包括規則に該当する。** Decision Log と規則文書への書き込みは、後続AIが正本として参照する。`risk=high` とする。
+
+最大のリスクは、AIのレビューがそろって見落とした規則の誤りが、人間の目を通らずに発効することである。文書は revert で戻せる。その間に誤った規則で下した判断は残りうる。revert のときは、本 Decision Log に訂正を追記する。元に戻せない操作と課金には確認が残る。
+
+本エントリは `HIGH_RISK_TECH_GATE: passed` を宣言しない。
+
+## 影響範囲
+
+- manifest の26ファイル。正本は `AGENTS.md`。他は参照に直す
+- 変えない: 独立レビュー、レビュー担当、Claude Code 追加レビューの参加条件と移行境界、CI判定、main への直接 push 禁止、秘密情報の禁止、費用の制約、昇格に必要な証拠、`.claude/settings.json` の権限設定、過去の Decision と session-notes
+- 進行中の https://github.com/kikujizo/ai-harness/pull/207 と https://github.com/kikujizo/ai-harness/pull/191 は、本Issueでは閉じない。承認に関する記述は本Issueに一本化する
+
+## 取り消し手順
+
+- merge 前に撤回する場合は、PMへ差し戻し、当該PRを発効させない
+- merge 後に取り消す場合は、その時点の規則に従って revert PR を出す。文書の revert は可能である。誤った規則で既に下した判断は、revert だけでは戻らない（**不可逆**）。revert のときは、本 Decision Log に訂正を追記する
+- 古い承認recordを、新しい対象へ流用しない
+
+## 発効する時点
+
+新しい規則は、本IssueのPRが `main` へ merge され、`main` を読み戻した時点から使う。本エントリの追記だけでは発効しない。それより前は、変更前の規則を使う。
+
+## 進行中の案件に使う規則
+
+発言4は、本Issueだけに使う。他の案件へ流用しない。発効より前に進んでいる作業は、変更前の規則に従う。発効後の操作は、新しい規則に従う。https://github.com/kikujizo/ai-harness/pull/207 と https://github.com/kikujizo/ai-harness/pull/191 の残りの扱いは、本Issueの merge 後に Codex PM が判定する。
+
+## 見直す条件
+
+次のいずれかが起きた場合は、本記録を黙って改訂せず、別途PM評価へ戻す。
+
+- 正本の3つの範囲を狭める、確認を省く、または人間以外の回答で代える必要が生じた場合（その変更自体が、merge 前の確認の対象である）
+- 残る scope の承認recordでは、確認が必要な操作を記録できない場合
+- 下流の同期が、維持するとした独立レビュー、CI、追加レビューと衝突した場合
+
+## 次アクション
+
+- [x] Cursor が manifest の26ファイルを、本契約に合わせて直す
+- [ ] 固定HEADの独立レビュー。実装者自身は代行しない
+- [ ] 高リスクで必須の追加レビュー。実装者自身は代行しない
+- [ ] 固定HEADのCIと、実装者以外の別主体による技術ゲート
+- [ ] merge 後に `main` を読み戻し、反映を記録する
+- [ ] その後、`kikujizo/ai-dev-workflow` への同期が必要かを PM が判断する。同期は別 Checkpoint とする。本Issueでは同期しない
+
+## 下流への同期
+
+`kikujizo/ai-dev-workflow` への同期は、本Issueに含めない。上流の merge と `main` の読み戻しの後に、別 Checkpoint で扱う。上流の merge だけでは、下流へ適用済みとはしない。

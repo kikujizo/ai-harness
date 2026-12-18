@@ -16,19 +16,10 @@ description: GitHub Issueや実装依頼を技術PMとして評価するSkill。
    集合の内容・増減は同節のみが定義し、このSkillは参照するだけとする。
    **diffの大きさ・ファイル数はリスクではない**
 5. **ルーティング**:
-   - **通常リスク**: 即route確定（`PM_VERDICT: approve risk=normal route=cursor`）。人間の実装開始approveは不要
-   - **高リスク**: 2段階遷移。Codex PMが `PROPOSED_ROUTE` を提示 →
-     `APPROVAL_SCOPE: implementation_start` / `APPROVAL_STATE: pending` / `gate=human_approval` で人間approve/denyを待つ
-     （承認前のcanonical `PM_VERDICT` に `route` を付けない）→
-     有効な `HUMAN_APPROVAL_RECORD: v2` 確認後に `APPROVAL_RECORD` + 正式 `route` を確定（`gate` を残さない）。
-     deny時は `needs-info risk=high`（`gate`/`route` なし）でPMへ戻し、継続時は新proposalから再開
-   - **発効点**（merge・設定反映・実行）: 実装・独立レビュー・`HIGH_RISK_TECH_GATE: passed` 完了後、別scopeで
-     `APPROVAL_STATE: pending` + `gate=human_approval`。`implementation_start` の承認は流用不可
+   - **通常リスク**: 即route確定（`PM_VERDICT: approve risk=normal route=cursor`）
+   - **高リスク**: PM評価で `route` を確定する（例: `PM_VERDICT: approve risk=high route=cursor`）。実装開始の確認はしない。確認と merge はルート `AGENTS.md`「オーナーへ確認する操作（正本）」と「高リスクのmerge条件」に従う。条件はここへ再掲しない
    - **route=claude-code**: ルート`AGENTS.md`の既存Claude Code例外委譲条件を満たす場合のみ
-   - **#133同期Checkpoint**: Issue #133 は #134全面適用の必須同期Checkpoint。#133だけはbootstrap例外として
-     #134契約を先行適用可。#133完了前の#133以外の新規高リスク実装開始は `blocked`
-     （`approval_contract_sync_pending`）
-   - 補助行・`HUMAN_APPROVAL_RECORD: v2`・承認源泉/監査分離・active record判定の正本はルート`AGENTS.md`のverdict/承認節
+   - 補助行・`HUMAN_APPROVAL_RECORD: v2`・承認源泉・active record判定の正本はルート`AGENTS.md`のverdict節。条件はここへ再掲しない
    - 独立レビュアーが確保できない場合は実装へ流さず `blocked` を記録する
 6. **レビュアーの同時確定**: 手順5で実装担当を決めたら、ルート`AGENTS.md`「レビュー独立」表で
    独立レビュアーもセットで確定し、PM評価コメント（担当欄）に明示する。レビュアー未確定のままの
@@ -38,33 +29,15 @@ description: GitHub Issueや実装依頼を技術PMとして評価するSkill。
 
 ## v2承認record検証（推測禁止・fail-closed）
 
-高リスク承認判定では推測せず、次を機械的に確認する。いずれか不成立なら該当 `stop_reason` で停止する。
-
-1. **record version**: 新規は `HUMAN_APPROVAL_RECORD: v2` 必須（PR #135 implementation_startのv1移行例外URLのみ除外）
-2. **approval_source**: `approval_source=human_explicit_response` のみ有効。それ以外は `approval_record_provenance_unverifiable`
-3. **recorded_by**: `ChatGPT|human|claude-code` のみ許可。`codex|cursor` は `approval_record_provenance_unverifiable`（自己承認禁止）
-4. **承認源泉**: 人間の明示 `approve|deny` を直接観測していないrecordは無効。推定・流用禁止
-5. **GitHub metadata**: author login / `performed_via_github_app` 単独で人間の物理的UI投稿を証明しない
-6. **active一意**: 同一 `subject+scope+proposal_url` でactive recordは1件。0件→`approval_record_missing`、2件以上→`approval_record_ambiguous`
-7. **scope/proposal/route/HEAD一致**: 不一致→`approval_record_mismatch`。mergeは `subject=pr:#N@<40-hex HEAD>` 固定。HEAD変更後は再利用不可
-8. **canonical順序**: approved/deniedは `APPROVAL_SCOPE` → `APPROVAL_RECORD` → `APPROVAL_STATE` → `PM_VERDICT`。`gate=human_approval` は `pending` 専用
+確認が必要な操作の record 検証は、ルート `AGENTS.md` の verdict 節に従う。条件と停止理由はここへ再掲しない。不成立なら同節の `stop_reason` で停止する。
 
 ## 高リスク技術ゲート（expected-workflow-first）
 
-発効点承認待ちへ進む前に、固定HEADで次を確認する（推測禁止）。
-
-1. base SHAの `.github/workflows/*.yml|yaml` から、当該PRイベントに適用される自動trigger workflowを**先に**期待集合として確定する
-2. manual-only `workflow_dispatch` は期待集合に入れない
-3. 各期待workflowについて、PR番号・head branch・fixed HEAD・workflow id/name・eventを照合して対応runを特定する
-4. `statuses=[]` または `workflow_runs=[]` 単独で「CI未設定」と判断しない
-5. `CI_STATUS` を次のいずれかで確定する: `passed|failed|pending|missing|unknown|not-applicable`
-6. `failed|pending|missing|unknown` → `HIGH_RISK_TECH_GATE: blocked`
-7. 全期待workflow成功かつ非CI検証完了時のみ `HIGH_RISK_TECH_GATE: passed` と `CI_STATUS: passed|not-applicable` を出力する
-8. **実装AIは `HIGH_RISK_TECH_GATE: passed` を自己最終確定しない**（Codex PMが最終判定）
+高リスクの merge、または確認が必要な操作の前に、固定HEADでルート `AGENTS.md`「高リスク技術ゲートとCI判定（正本）」を照合する。判定内容はここへ再掲しない。実装AIは `HIGH_RISK_TECH_GATE: passed` を自己最終確定しない。
 
 ### 初回workflow導入PRの限定例外
 
-base上に `.github/workflows/*.yml|yaml` が1本も無く、承認済みIssueが初回workflow導入と自然CI成功の必須をどちらも明示しているPRは、期待集合、run照合、`CI_STATUS` の確定について、手順1・2・3・5・7の代わりに、ルート `AGENTS.md`「初回workflow導入PRの限定例外」の6項目と表を使い、確認した値を記録する。手順4・6・8はそのまま使う。条件と `CI_STATUS` の値の決め方は正本に従い、ここには再掲しない。1つでも確認できなければ `HIGH_RISK_TECH_GATE: blocked` とする。それ以外のPRには使わない。
+base上に `.github/workflows/*.yml|yaml` が1本も無く、承認済みIssueが初回workflow導入と自然CI成功の必須をどちらも明示しているPRは、ルート `AGENTS.md`「初回workflow導入PRの限定例外」に従う。条件と `CI_STATUS` の値の決め方は正本に従い、ここには再掲しない。1つでも確認できなければ `HIGH_RISK_TECH_GATE: blocked` とする。それ以外のPRには使わない。
 
 ## 出力
 
@@ -83,11 +56,10 @@ PM評価コメント（Checkpoint / 実装方針2〜4行 / 受け入れ条件の
   状態確認・PM評価・基準照合のどれを求めているか確認する。
 - **Codex PMとして動作中**は `gh-address-comments` を起動しない。修正・commit・push・PR更新へ進まない
   （停止条件の正本: ルート`AGENTS.md`「GitHub作業Skillの責務境界」）。
-- **修正が必要と判断したら**、AI PMが許可済みrouteを確定する: 通常リスクは即 `route=cursor`、
-  高リスクは人間approve後に `route` を確定（承認前は `PROPOSED_ROUTE` のみ提示）、
+- **修正が必要と判断したら**、AI PMが許可済みrouteを確定する: 通常リスクも高リスクも PM評価で `route` を確定する（通常は `route=cursor`）。
   例外時のみClaude Code（`route=claude-code`）、独立AIへの再ルーティング、または `blocked`。
   `route=codex` は新設しない。
-- **Codex / Cursorは `HUMAN_APPROVAL_RECORD` を作成しない**（ルート`AGENTS.md`承認節参照）
+- **Codex / Cursorは `HUMAN_APPROVAL_RECORD` を作成しない**（ルート`AGENTS.md` verdict節参照）
 
 ## 制約
 

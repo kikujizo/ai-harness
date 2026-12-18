@@ -49,7 +49,7 @@
 | `setup-links.bat`・`setup-links.sh` | リンク生成・検証（`--check`） |
 | `docs/templates.md`・`docs/criteria/`・`docs/risk-dial.md`・`docs/loop-ledger.md` | **運用正本**（導入先で記入して育てる） |
 | `docs/harness/` | 静的リファレンス（setup / roles解説 / loops / knowledge / ops） |
-| `docs/inbox/` | 未消化の外部参考。正本ではない。消化の可否は ChatGPT が判断し、昇格は人間承認 |
+| `docs/inbox/` | 未消化の外部参考。正本ではない。消化の可否は ChatGPT が判断し、昇格の確定には実装AIと別の主体によるレビューの approve を要する |
 
 ## 設計原則（このハーネス自体が従うルール）
 
@@ -115,6 +115,6 @@ Archive 済み Skill は上記優先順位の対象外とし、通常業務で�
 ## 既知の負債
 
 - **ファイルの参照と設定への反映は別**: [Codex](https://learn.chatgpt.com/docs/agent-configuration/agents-md) はプロジェクトルートから作業ディレクトリまで、各階層で `AGENTS.override.md` を `AGENTS.md` より優先して探索する（プロジェクト文書は合計で既定32 KiB）。[ChatGPT](https://help.openai.com/en/articles/11145903-connecting-github-to-chatgpt) が必要に応じて参照できるのは、対応する利用環境でGitHub接続に許可された範囲。実環境で全文が読み込まれたとは限らない。
-  [ChatGPT用](docs/harness/roles/chatgpt.md)・[Codex用](docs/harness/roles/codex.md) の貼付元2件は正本、ツール側はその写し。貼付は [ルートの承認規則](AGENTS.md) に従い、対象・revision・実行者を固定し、別途 `settings_apply` の承認後に行い、独立確認と読み戻しを行う。
-  **旧手順に注意**: 対象外の [setup.md](docs/harness/setup.md) には「自動で読めない」という旧説明と旧貼付手順が残る。旧手順を参照する場合も [ルートAGENTS.mdの現行承認規則](AGENTS.md) を優先し、設定反映前には `implementation_start` とは別の `settings_apply` の人間承認が必要。[PR #132](https://github.com/kikujizo/ai-harness/pull/132) が同ファイルを変更対象に含むことは、この不整合が解消済み、または今後解消されることの根拠にはならない。
+  [ChatGPT用](docs/harness/roles/chatgpt.md)・[Codex用](docs/harness/roles/codex.md) の貼付元2件は正本、ツール側はその写し。貼付は [ルートの承認規則](AGENTS.md) に従い、対象・revision・実行者を固定し、独立確認と読み戻しを行う。
+  **旧手順に注意**: 対象外の [setup.md](docs/harness/setup.md) には「自動で読めない」という旧説明と旧貼付手順が残る。旧手順を参照する場合も [ルートAGENTS.mdの現行規則](AGENTS.md) を優先する。設定反映の確認が必要かは「オーナーへ確認する操作（正本）」に従い、`settings_apply` は別 scope である。[PR #132](https://github.com/kikujizo/ai-harness/pull/132) が同ファイルを変更対象に含むことは、この不整合が解消済み、または今後解消されることの根拠にはならない。
 - **Skill一覧の同期**: README の表は計画・境界の人間向け索引（現存と導入予定を分離）。実在Skillは `.agents/skills/` を正とし、追加・削除後は表と setup の実在確認手順で整合を取る。

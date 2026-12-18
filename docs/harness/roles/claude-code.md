@@ -22,8 +22,7 @@ Claude Codeは標準フロー（ChatGPT/Codex/Cursor中心）に**常駐しな�
 
 代理参加時は、**代理した役割・理由をGitHubコメントに明記**する（`AGENTS.md`「GitHubドリヴン記録」）。
 
-例外委譲時も高リスク `implementation_start` のv2承認順序に従う。人間approve前に正式routeを自己確定しない。
-`implementation_start` の承認は merge / settings_apply / execution へ流用しない。
+例外委譲時も、PM評価の `PM_VERDICT` より先に route を自己確定しない。確認と merge はルート `AGENTS.md`「オーナーへ確認する操作（正本）」と「高リスクのmerge条件」に従う。条件はここへ再掲しない。
 
 Claude Codeが実装した場合のレビューは Codex（受け入れ条件照合＋技術）。不足時は独立AIへ再ルーティング。候補がなければ `blocked`。
 受け入れ条件ごとの判定表が技術レビューより先である。
@@ -66,13 +65,12 @@ Claude Codeが例外委譲時の判断または作業結果をGitHubへ記録す
   `AGENTS.md`・`CLAUDE.md` の**ask**は**高リスクカテゴリ③（権限・パイプライン自己変更）のローカル権限追加防御**
   （ルートの `AGENTS.md` のリスク分類参照）。`./.agents/**` はSkillの正本置き場でありAI設定ディレクトリに含まれる。
   askはローカルツール権限の追加防御であり、`HUMAN_APPROVAL_RECORD: v2` やGitHub監査recordの代替ではない。
-  ask操作だけを新しいv2承認recordと解釈しない。`implementation_start` / merge / settings_apply / execution の
-  承認状態は `AGENTS.md` v2契約で判定する。実装AIと独立したレビュー＋発効点の人間approve＋
-  Decision Log記録は引き続き必須。機械壁（deny/ask）は撤廃せず維持する（settings値は本Issueでは変更しない）
-- `Bash(gh pr merge:*)` の**ask**は、merge＝発効点の人間ゲートの機械的な裏付け。
-  通常リスクPRは自動マージ条件（AGENTS.md）充足時にmergeでき、高リスクPRは人間approve後に
-  AIがmergeを実行する—どちらもaskプロンプトが最終確認になる
-  （下流リポジトリへの適用は人間がdeny/ask設定込みで個別判断）。
+  ask操作だけを新しいv2承認recordと解釈しない。確認が必要な操作の承認状態は `AGENTS.md` の v2 契約で判定する。
+  実装AIと独立したレビューと Decision Log 記録は引き続き必須。機械壁（deny/ask）は撤廃せず維持する（settings値は本ファイルでは変更しない）
+- `Bash(gh pr merge:*)` の**ask**は、merge操作のローカルな追加防御である。
+  mergeしてよいかは、ルート `AGENTS.md`「自動マージ条件」または「高リスクのmerge条件」に従う。
+  askの表示は、その条件の代わりにならない
+  （下流リポジトリへの適用は、deny/ask設定を含めて個別に判断する）。
   `Bash(gh repo edit:*)` は「リポジトリ設定変更禁止」（カテゴリ③のうちdiffで観測できない変更）の
   denyによる機械的な裏付け。`Read(./**/.env)`・`Read(./**/.env.*)` はサブディレクトリの `.env` も塞ぐ
 - `deny` の `Read(./.env)` はCLAUDE.mdの禁止ルールの**機械的な裏付け**。

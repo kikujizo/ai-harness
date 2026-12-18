@@ -1,6 +1,6 @@
 # Harness dispatch pilot（Issue #18）
 
-`ai-harness` 側から、適用先 1 repo の `harness-sync` workflow を **人間の手動実行・承認つき**で dispatch する最小経路の検証記録。
+`ai-harness` 側から、適用先 1 repo の `harness-sync` workflow を手動実行で dispatch する最小経路の検証記録。確認はルート `AGENTS.md`「オーナーへ確認する操作（正本）」に当たる場合だけ行う。
 
 関連: Issue #10（target 側手動 dry-run） / Issue #14（source 読み取り public 化） / Issue #16（ownership_violation 解消） / Issue #18（本 Checkpoint） / Issue #26（初回 live dispatch 記録反映）
 
@@ -8,7 +8,7 @@
 
 Issue #16 までで `kikujizo/ai-dev-workflow` 側の手動 `harness-sync` dry-run は成功している。
 Issue #18 / PR #24 により正本側から 1 repo へ dry-run を dispatch する入口が merge 済みであり、
-**初回 live dispatch は 2026-07-10 に人間承認のうえ実施し、成功を確認した**（詳細は下記「live 検証記録」）。
+**初回 live dispatch は 2026-07-10 に人間承認のうえ実施し、成功を確認した**（詳細は下記「live 検証記録」。この文は当時の実施記録である）。
 
 本パイロットでは次のみを対象とする。
 
@@ -25,15 +25,14 @@ Issue #18 / PR #24 により正本側から 1 repo へ dry-run を dispatch す�
 | 1. 実装承認 | `.github/workflows/harness-dispatch.yml` 等の追加・変更 | 2026-07-10 取得済み（Cursor 実装担当） |
 | 2. 初回 live dispatch 承認 | merge 後、実際に cross-repo dispatch を実行してよいか | **2026-07-10 実施済み（成功）** |
 
-初回 live dispatch は、PR merge と secret 登録のあと、人間が明示承認してから実行する。
-2回目以降も自動化せず、同様に手動実行・人間承認が必要である。
+上の表は 2026-07-10 の実施記録である。2回目以降も自動化しない。起動は `workflow_dispatch` の手動実行のままとする。確認はルート `AGENTS.md`「オーナーへ確認する操作（正本）」に当たる場合だけ行う。
 
 ## 実行手順
 
 ### 前提
 
 - `kikujizo/ai-harness` に `.github/workflows/harness-dispatch.yml` が merge 済みであること
-- 人間が初回 live dispatch を承認していること
+- 2回目以降の起動は手動実行である。確認が必要かはルート `AGENTS.md`「オーナーへ確認する操作（正本）」に従う
 - repository secret `HARNESS_DISPATCH_TOKEN` が登録済みであること（下記参照）
 
 ### 手順
@@ -137,6 +136,8 @@ run URL の取得方針:
 `HARNESS_DISPATCH_RESULT` に `target_run_url` が無くても、`dispatch_status=accepted` まで到達していれば dispatch 自体は受理されている。
 
 ## live 検証記録（初回 live dispatch — 2026-07-10 成功）
+
+> **注記（Issue #217）**: 以下は 2026-07-10 の実施記録である。当時の規則での人間承認を含む。現行の確認はルート `AGENTS.md`「オーナーへ確認する操作（正本）」に従う。
 
 初回 live dispatch は人間承認後に実施し、dispatch 側・target 側ともに期待ログを確認した。
 

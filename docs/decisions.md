@@ -4951,3 +4951,89 @@ Issueの粒度は、変更ファイル数・所要時間・受け入れ条件の
 ## 下流への同期
 
 `kikujizo/ai-dev-workflow` への同期は、本Issueに含めない。上流の merge と `main` の読み戻しの後に、別 Checkpoint で扱う。上流の merge だけでは、下流へ適用済みとはしない。
+
+---
+
+# Decision: 対話レーンで宛先つきの完成済み引継ぎプロンプトを1件示す（Issue #189）
+
+Date: 2026-12-19
+Status: Accepted
+Related Issues: #189, #177, #187, #217, #219
+Related PRs: https://github.com/kikujizo/ai-harness/pull/221
+
+## 決定事項
+
+自動連携が未完成の間、次工程を他のAIに直接引き継げないときは、引継ぎ元のAIが宛先を明示した完成済み引継ぎプロンプトを1件示す。定義はルート `AGENTS.md`「現行対話レーンの連続進行（正本）」「直接取得と記録」に1か所だけ置き、体裁は `docs/templates.md`「引継ぎプロンプト（対話レーン）」を参照する。人間は完成済みプロンプトを編集せず1回貼るだけとし、証拠・判断の転記や GitHub への代投稿は引き続き禁止する。
+
+## 背景・課題
+
+オーナー要求により、手動でAI間を繋ぐ間は各AIが完成済みプロンプトを提供し、人間は1回貼るだけとする必要があった。従来の「引継ぎ1件」は最小依頼を定めていたが、貼付可能な完成形は定めていなかった。Issue #217 発効後、`implementation_start` と旧 proposal に紐づく承認record（comment 7500991381、7500996231）は現行規則と重複し `approval_record_ambiguous` となり、本Checkpointは PM評価からやり直す。
+
+関連: https://github.com/kikujizo/ai-harness/issues/189 、https://github.com/kikujizo/ai-harness/issues/177 、https://github.com/kikujizo/ai-dev-workflow/issues/82
+
+## 採用する方針
+
+- `AGENTS.md`「直接取得と記録」に引継ぎ規則を集約し、直接起動・1回貼付・`blocked`・転記禁止を定める
+- 起動用プロンプトと ChatGPT・Codex の貼付型設定（`settings_apply`）を区別する
+- 役割文書と GitHubドリヴン記録は参照にとどめ、`docs/templates.md` に短い手本を置く
+
+## 採用しない方針 / 却下した代替案
+
+- 人間に報告の選別・要約・URL収集を継続させる案: オーナー要求と矛盾するため却下
+- 旧 proposal と重複承認recordを流用して merge する案: Issue #217 後の現行規則に合わないため却下
+
+## 判断理由
+
+証拠は GitHub から直接取得する契約を維持しつつ、起動だけを人間の1回貼付に限定すると、中継負荷を最小化できる。プロンプトを承認recordと混同しない明記で、承認の3項目と v2 record を弱めない。
+
+## 変更の前後
+
+- 前: 書けない・起動できないときは「引継ぎ1件」と `blocked` を述べるが、完成済みプロンプトの体裁と貼付1回の区別は定義が薄かった
+- 後: 宛先つき完成済み引継ぎプロンプト1件、届け方（直接起動または人間の無編集1回貼付）、転記禁止の明示、テンプレ参照。直接連携できるときや起動不要のときはプロンプトを出さない。追補として、GitHub取得不能・プロンプト編集・宛先AI一時不能時の `blocked` と出し直し、引継ぎプロンプトを承認recordと混同しない明記を「直接取得と記録」に集約。`pm-review`・stall-rescue adapters も同経路に揃えた
+
+## リスク（不可逆4カテゴリ、および包括規則の該当有無）
+
+本Checkpoint（manifest の7ファイル）について:
+
+- ① 秘匿・個人情報: 非該当（プロンプトへ secret を書かない旨を手本に明記）
+- ② 課金: 非該当
+- ③ 権限・パイプライン自己変更: 該当。`AGENTS.md`、役割文書、Skill、テンプレ、Decision Log の変更である
+- ④ 不可逆データ操作: 非該当
+
+**包括規則に該当する。** Decision Log と規則文書への書き込みは、後続AIが正本として参照する。`risk=high` とする。
+
+最大のリスクは、起動用プロンプトの貼付が証拠・判断の人間転記の抜け道と誤読されることである。文書は revert で戻せる。
+
+## 影響範囲
+
+- manifest の7ファイル: `AGENTS.md`、`docs/decisions.md`、`docs/harness/roles/chatgpt.md`、`docs/harness/roles/codex.md`、`docs/templates.md`、`.agents/skills/pm-review/SKILL.md`、`.agents/skills/stall-rescue/references/adapters.md`
+- 変えない: 独立レビュー、実装割当、CI、技術ゲート、merge条件、「オーナーへ確認する操作（正本）」、承認recordの規則、GitHubドリヴン記録の趣旨
+- 範囲外: 下流 `kikujizo/ai-dev-workflow` への同期、ChatGPT・Codex 貼付型設定への反映、自動連携の完成
+
+## 取り消し手順
+
+- merge 前に撤回する場合は、PMへ差し戻し、当該PRを発効させない
+- merge 後に取り消す場合は、当該変更を revert する PR を出し、マージする。本 Decision Log に訂正を追記する
+
+## 発効する時点
+
+新しい規則は、本IssueのPRが `main` へ merge され、`main` を読み戻した時点から使う。本エントリの追記だけでは発効しない。
+
+## 見直す条件
+
+次のいずれかが起きた場合は、別途PM評価へ戻す。
+
+- 自動連携が完成し、手動貼付規則を縮小または廃止する必要が生じた場合
+- 引継ぎプロンプトが転記の抜け道として繰り返し使われたと観測された場合
+
+## 次アクション
+
+- [x] Cursor が manifest の7ファイルを本契約に合わせて直す
+- [ ] 固定HEADの独立レビュー。実装者自身は代行しない
+- [ ] 高リスクで必須の追加レビュー。実装者自身は代行しない
+- [ ] 固定HEADのCIと、実装者以外の別主体による技術ゲート
+- [ ] merge 後に `main` を読み戻し、反映を記録する
+
+## 下流への同期
+
+`kikujizo/ai-dev-workflow` への同期と、ChatGPT・Codex の貼付型設定への反映は、本Issueに含めない。上流の merge と `main` の読み戻しの後に、別 Checkpoint で扱う。上流の merge だけでは、下流へ適用済みとはしない。

@@ -74,6 +74,43 @@ REVIEW_VERDICT: {approve|request-changes} [risk=high]
 - `route=human`: deprecated。読み方は `AGENTS.md` verdict 節。
 - 補助行 (`SUBJECT_VERDICT` / `ARTIFACT_READINESS`): 評価対象の状態や成果物の準備状況を分離して報告する際に使用。詳細は `AGENTS.md` 参照。
 
+## 引継ぎプロンプト（対話レーン）
+
+ルートの `AGENTS.md`「現行対話レーンの連続進行（正本）」「直接取得と記録」の引継ぎ規則に従う。
+証拠・判断は宛先のAIが GitHub から直接取得する。人間は完成済みプロンプトを編集せず1回貼るだけとする（該当するとき）。
+秘密情報・個人情報・機密をプロンプトに書かない。
+
+```markdown
+# 引継ぎプロンプト
+
+## 宛先のAI
+（例: Codex / Cursor / ChatGPT / Claude Code）
+
+## 対象リポジトリと Issue/PR の完全なURL
+-
+
+## 目的（1文）
+-
+
+## 次に行う処理
+-
+
+## 既存記録のURL（verdict・判断・関連コメントなど）
+-
+
+## 適用される権限と停止条件
+-
+
+## 固定HEAD（必要なときのみ。不要なら「なし」）
+-
+
+## 記録すべき内容（書けないAIの代理記録のときだけ。sanitized にする。該当しないときは「なし」）
+-
+
+## 宛先のAIへの指示
+正本と現在の状態は上記 URL から直接取得すること。本プロンプトは起動依頼であり、承認および承認recordではない。
+```
+
 ## 4. Decision Log（既定は `docs/decisions.md` へ追記。導入先に `docs/decisions/` の日付ファイル慣行が既にあればそちらに従う）
 
 抜本変更・ゼロベース変更・高リスク変更・方針転換に使う。

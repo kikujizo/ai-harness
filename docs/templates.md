@@ -108,7 +108,7 @@ REVIEW_VERDICT: {approve|request-changes} [risk=high]
 -
 
 ## 宛先のAIへの指示
-正本と現在の状態は上記 URL から直接取得すること。本プロンプトは起動依頼であり、承認recordではない。
+正本と現在の状態は上記 URL から直接取得すること。本プロンプトは起動依頼であり、承認および承認recordではない。
 ```
 
 ## 4. Decision Log（既定は `docs/decisions.md` へ追記。導入先に `docs/decisions/` の日付ファイル慣行が既にあればそちらに従う）

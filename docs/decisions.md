@@ -4959,7 +4959,7 @@ Issueの粒度は、変更ファイル数・所要時間・受け入れ条件の
 Date: 2026-12-19
 Status: Accepted
 Related Issues: #189, #177, #187, #217, #219
-Related PRs: 本エントリを追加するPR
+Related PRs: https://github.com/kikujizo/ai-harness/pull/221
 
 ## 決定事項
 
@@ -4989,7 +4989,7 @@ Related PRs: 本エントリを追加するPR
 ## 変更の前後
 
 - 前: 書けない・起動できないときは「引継ぎ1件」と `blocked` を述べるが、完成済みプロンプトの体裁と貼付1回の区別は定義が薄かった
-- 後: 宛先つき完成済み引継ぎプロンプト1件、届け方（直接起動または人間の無編集1回貼付）、転記禁止の明示、テンプレ参照。直接連携できるときや起動不要のときはプロンプトを出さない
+- 後: 宛先つき完成済み引継ぎプロンプト1件、届け方（直接起動または人間の無編集1回貼付）、転記禁止の明示、テンプレ参照。直接連携できるときや起動不要のときはプロンプトを出さない。追補として、GitHub取得不能・プロンプト編集・宛先AI一時不能時の `blocked` と出し直し、引継ぎプロンプトを承認recordと混同しない明記を「直接取得と記録」に集約。`pm-review`・stall-rescue adapters も同経路に揃えた
 
 ## リスク（不可逆4カテゴリ、および包括規則の該当有無）
 
@@ -5006,7 +5006,7 @@ Related PRs: 本エントリを追加するPR
 
 ## 影響範囲
 
-- manifest の5ファイル: `AGENTS.md`、`docs/decisions.md`、`docs/harness/roles/chatgpt.md`、`docs/harness/roles/codex.md`、`docs/templates.md`
+- manifest の5ファイル: `AGENTS.md`、`docs/decisions.md`、`docs/harness/roles/chatgpt.md`、`docs/harness/roles/codex.md`、`docs/templates.md`。レビュー追補で `.agents/skills/pm-review/SKILL.md` と `.agents/skills/stall-rescue/references/adapters.md` も同契約に揃える
 - 変えない: 独立レビュー、実装割当、CI、技術ゲート、merge条件、「オーナーへ確認する操作（正本）」、承認recordの規則、GitHubドリヴン記録の趣旨
 - 範囲外: 下流 `kikujizo/ai-dev-workflow` への同期、ChatGPT・Codex 貼付型設定への反映、自動連携の完成
 

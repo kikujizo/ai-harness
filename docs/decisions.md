@@ -4993,11 +4993,11 @@ Related PRs: https://github.com/kikujizo/ai-harness/pull/221
 
 ## リスク（不可逆4カテゴリ、および包括規則の該当有無）
 
-本Checkpoint（manifest の5ファイル）について:
+本Checkpoint（manifest の7ファイル）について:
 
 - ① 秘匿・個人情報: 非該当（プロンプトへ secret を書かない旨を手本に明記）
 - ② 課金: 非該当
-- ③ 権限・パイプライン自己変更: 該当。`AGENTS.md`、役割文書、テンプレ、Decision Log の変更である
+- ③ 権限・パイプライン自己変更: 該当。`AGENTS.md`、役割文書、Skill、テンプレ、Decision Log の変更である
 - ④ 不可逆データ操作: 非該当
 
 **包括規則に該当する。** Decision Log と規則文書への書き込みは、後続AIが正本として参照する。`risk=high` とする。
@@ -5006,7 +5006,7 @@ Related PRs: https://github.com/kikujizo/ai-harness/pull/221
 
 ## 影響範囲
 
-- manifest の5ファイル: `AGENTS.md`、`docs/decisions.md`、`docs/harness/roles/chatgpt.md`、`docs/harness/roles/codex.md`、`docs/templates.md`。レビュー追補で `.agents/skills/pm-review/SKILL.md` と `.agents/skills/stall-rescue/references/adapters.md` も同契約に揃える
+- manifest の7ファイル: `AGENTS.md`、`docs/decisions.md`、`docs/harness/roles/chatgpt.md`、`docs/harness/roles/codex.md`、`docs/templates.md`、`.agents/skills/pm-review/SKILL.md`、`.agents/skills/stall-rescue/references/adapters.md`
 - 変えない: 独立レビュー、実装割当、CI、技術ゲート、merge条件、「オーナーへ確認する操作（正本）」、承認recordの規則、GitHubドリヴン記録の趣旨
 - 範囲外: 下流 `kikujizo/ai-dev-workflow` への同期、ChatGPT・Codex 貼付型設定への反映、自動連携の完成
 
@@ -5028,7 +5028,7 @@ Related PRs: https://github.com/kikujizo/ai-harness/pull/221
 
 ## 次アクション
 
-- [x] Cursor が manifest の5ファイルを本契約に合わせて直す
+- [x] Cursor が manifest の7ファイルを本契約に合わせて直す
 - [ ] 固定HEADの独立レビュー。実装者自身は代行しない
 - [ ] 高リスクで必須の追加レビュー。実装者自身は代行しない
 - [ ] 固定HEADのCIと、実装者以外の別主体による技術ゲート
